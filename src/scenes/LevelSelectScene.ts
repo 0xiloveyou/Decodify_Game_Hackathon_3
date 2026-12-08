@@ -17,6 +17,11 @@ interface Card {
   locked: boolean;
 }
 
+interface DuoPrompt {
+  level: LevelDef;
+  container: Phaser.GameObjects.Container;
+}
+
 const COLUMNS = 4;
 const CARD_W = 200;
 const CARD_H = 150;
@@ -41,6 +46,7 @@ export class LevelSelectScene extends Phaser.Scene {
   private dailySource: 'ai' | 'procedural' = 'procedural';
   private dailyLabel!: Phaser.GameObjects.Text;
   private modeLabel!: Phaser.GameObjects.Text;
+  private duoPrompt?: DuoPrompt;
 
   constructor() {
     super(SCENES.LEVEL_SELECT);
@@ -96,6 +102,7 @@ export class LevelSelectScene extends Phaser.Scene {
       )
       .setOrigin(0.5);
 
+    this.duoPrompt = undefined;
     this.createDailyCard();
     this.selectedByWorld = WORLDS.map(() => 0);
     this.renderWorld();
@@ -108,17 +115,19 @@ export class LevelSelectScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-SPACE', () => this.startSelected());
     this.input.keyboard?.on('keydown-G', () => this.startDaily());
     this.input.keyboard?.on('keydown-U', () => {
+      if (this.duoPrompt) return;
       save.unlockAll(WORLDS.flatMap((w) => w.levels.map((l) => l.id)));
       this.renderWorld();
     });
-    this.input.keyboard?.on('keydown-ESC', () => this.scene.start(SCENES.TITLE));
+    this.input.keyboard?.on('keydown-ESC', () => this.back());
     this.input.keyboard?.on('keydown', (event: KeyboardEvent) => {
       if (event.code === 'Tab') {
         // Keep focus on the canvas; Tab is the mode-switch shortcut here.
         event.preventDefault();
-        this.scene.start(SCENES.MODE_SELECT);
+        if (!this.duoPrompt) this.scene.start(SCENES.MODE_SELECT);
         return;
       }
+      if (this.duoPrompt) return;
       const match = /^Digit([1-9])$/.exec(event.code);
       if (!match) return;
       const index = Number(match[1]) - 1;
@@ -127,6 +136,14 @@ export class LevelSelectScene extends Phaser.Scene {
         this.startSelected();
       }
     });
+  }
+
+  private back(): void {
+    if (this.duoPrompt) {
+      this.closeDuoPrompt();
+      return;
+    }
+    this.scene.start(SCENES.TITLE);
   }
 
   private createDailyCard(): void {
@@ -189,6 +206,7 @@ export class LevelSelectScene extends Phaser.Scene {
   }
 
   private startDaily(): void {
+    if (this.duoPrompt) return;
     registerLevel(this.dailyLevel);
     gameState.startRun(this.dailyLevel.id);
     this.scene.start(SCENES.GAME, { levelId: this.dailyLevel.id });
@@ -203,8 +221,9 @@ export class LevelSelectScene extends Phaser.Scene {
     this.cards = [];
 
     const world = this.currentWorld();
+    const duoTag = world.id === 3 ? '      ·      DUO ONLY' : '';
     this.worldTitle.setText(
-      `WORLD ${world.id} · ${world.name}      (${this.worldIndex + 1}/${WORLDS.length})`,
+      `WORLD ${world.id} · ${world.name}      (${this.worldIndex + 1}/${WORLDS.length})${duoTag}`,
     );
 
     const layer = this.add.container(0, 0);
@@ -276,13 +295,29 @@ export class LevelSelectScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
-    const container = this.add.container(x, y, [frame, number, name, stats, badge]);
+    const children: Phaser.GameObjects.GameObject[] = [frame, number, name, stats, badge];
+    if (level.world === 3) {
+      const duoTag = this.add
+        .text(CARD_W / 2 - 10, -CARD_H / 2 + 10, 'DUO ONLY', {
+          fontFamily: GAME.MONO,
+          fontSize: '10px',
+          fontStyle: 'bold',
+          color: '#ffd166',
+        })
+        .setOrigin(1, 0);
+      children.push(duoTag);
+    }
+
+    const container = this.add.container(x, y, children);
     container.setSize(CARD_W, CARD_H);
     container.setInteractive({ useHandCursor: true });
 
     const cardIndex = this.cards.length;
-    container.on('pointerover', () => this.select(cardIndex));
+    container.on('pointerover', () => {
+      if (!this.duoPrompt) this.select(cardIndex);
+    });
     container.on('pointerdown', () => {
+      if (this.duoPrompt) return;
       this.select(cardIndex);
       this.startSelected();
     });
@@ -311,15 +346,22 @@ export class LevelSelectScene extends Phaser.Scene {
   }
 
   private move(delta: number): void {
+    if (this.duoPrompt) return;
     this.select(this.selected + delta);
   }
 
   private switchWorld(delta: number): void {
+    if (this.duoPrompt) return;
     this.worldIndex = (this.worldIndex + delta + WORLDS.length) % WORLDS.length;
     this.renderWorld();
   }
 
   private startSelected(): void {
+    if (this.duoPrompt) {
+      this.confirmDuo();
+      return;
+    }
+
     const card = this.cards[this.selected];
     if (!card) return;
 
@@ -328,15 +370,89 @@ export class LevelSelectScene extends Phaser.Scene {
       return;
     }
 
-    gameState.startRun(card.level.id);
-
-    if (card.level.id === '2-1' && !this.storySeen()) {
-      this.markStorySeen();
-      this.scene.start(SCENES.STORY, { levelId: card.level.id });
+    if (card.level.world === 3 && !gameMode.isDuo) {
+      this.askDuo(card.level);
       return;
     }
 
-    this.scene.start(SCENES.GAME, { levelId: card.level.id });
+    this.startLevel(card.level);
+  }
+
+  private startLevel(level: LevelDef): void {
+    gameState.startRun(level.id);
+
+    if (level.id === '2-1' && !this.storySeen()) {
+      this.markStorySeen();
+      this.scene.start(SCENES.STORY, { levelId: level.id });
+      return;
+    }
+
+    this.scene.start(SCENES.GAME, { levelId: level.id });
+  }
+
+  /** World 3 is built around the chain: never start it with one decoder. */
+  private askDuo(level: LevelDef): void {
+    if (this.duoPrompt) return;
+
+    const shade = this.add
+      .rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, 0x02060d, 0.78)
+      .setOrigin(0)
+      .setInteractive();
+    const panel = this.add
+      .rectangle(GAME.WIDTH / 2, GAME.HEIGHT / 2, 620, 260, 0x101f31, 0.99)
+      .setStrokeStyle(3, 0xffd166, 0.9);
+    const title = this.add
+      .text(GAME.WIDTH / 2, GAME.HEIGHT / 2 - 78, 'WORLD 3 · DUO ONLY', {
+        fontFamily: GAME.FONT,
+        fontSize: '30px',
+        fontStyle: 'bold',
+        color: '#ffd166',
+      })
+      .setOrigin(0.5);
+    const body = this.add
+      .text(
+        GAME.WIDTH / 2,
+        GAME.HEIGHT / 2 - 8,
+        'The Chained Archive links two decoders with one chain.\nSolo cannot enter this world.\nP1: arrows + /    P2: WASD + Q',
+        {
+          fontFamily: GAME.MONO,
+          fontSize: '13px',
+          color: '#dbe7ff',
+          align: 'center',
+          lineSpacing: 6,
+          wordWrap: { width: 560 },
+        },
+      )
+      .setOrigin(0.5);
+    const prompt = this.add
+      .text(GAME.WIDTH / 2, GAME.HEIGHT / 2 + 82, 'ENTER  switch to Duo & play     ·     ESC  cancel', {
+        fontFamily: GAME.FONT,
+        fontSize: '15px',
+        fontStyle: 'bold',
+        color: '#7ef2d0',
+      })
+      .setOrigin(0.5);
+
+    const container = this.add
+      .container(0, 0, [shade, panel, title, body, prompt])
+      .setDepth(1000);
+    this.duoPrompt = { level, container };
+    this.cameras.main.shake(90, 0.0025);
+  }
+
+  private confirmDuo(): void {
+    const pending = this.duoPrompt;
+    if (!pending) return;
+
+    this.closeDuoPrompt();
+    gameMode.setMode('duo');
+    this.modeLabel.setText(`MODE: ${gameMode.label}`);
+    this.startLevel(pending.level);
+  }
+
+  private closeDuoPrompt(): void {
+    this.duoPrompt?.container.destroy(true);
+    this.duoPrompt = undefined;
   }
 
   private storySeen(): boolean {

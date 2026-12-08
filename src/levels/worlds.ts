@@ -4,6 +4,7 @@ import level21 from './world2/2-1.json';
 import level22 from './world2/2-2.json';
 import level23 from './world2/2-3.json';
 import level24 from './world2/2-4.json';
+import level31 from './world3/3-1.json';
 import type { LevelDef } from '@/types';
 
 /**
@@ -24,6 +25,9 @@ export interface World {
   levels: LevelDef[];
 }
 
+/** The only level that shows the ARCHIVE DECODED finale. */
+export const FINAL_LEVEL_ID = '3-4';
+
 export const WORLDS: World[] = [
   {
     id: 1,
@@ -39,6 +43,11 @@ export const WORLDS: World[] = [
       level23 as unknown as LevelDef,
       level24 as unknown as LevelDef,
     ],
+  },
+  {
+    id: 3,
+    name: 'The Chained Archive',
+    levels: [level31 as unknown as LevelDef],
   },
 ];
 

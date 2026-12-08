@@ -1,10 +1,10 @@
 # Decodify — Progress Log
 
 ## Current Status
-- Hackathon clock: T+4:30 · Duo Mode build in progress
-- Phase: Duo Mode build — D1–D4 complete, D5 next
-- Last verification: validate PASS (6 levels) · typecheck PASS · unit tests PASS (80 / 12 files) · build PASS · `npm run check` PASS · **Playwright E2E PASS (6 tests, real Chromium)**
-- Next task: **D5 — Math Puzzle Gate** (newContent.md §9) after the 3-1 Duo proof
+- Hackathon clock: T+4:40 · Duo Mode build in progress
+- Phase: Duo Mode build — D1–D4 + D8/3-1 complete, D5 next
+- Last verification: validate PASS (7 levels) · typecheck PASS · unit tests PASS (80 / 12 files) · build PASS · `npm run check` PASS · **Playwright E2E PASS (7 tests, real Chromium)**
+- Next task: **D5 — Math Puzzle Gate + level 3-2 Saw Lock** (newContent.md §9)
 - Blockers: none for coding. Live AI gateway path still unverified (offline path covered) — not required for Duo.
 
 ## Requirement Tracker
@@ -32,7 +32,8 @@
 | P0 | D2 Second player + input split + camera + shared goal | done | #013 |
 | P0 | D3 Chain physics + HTML/CSS overlay | done | #014 |
 | P0 | D4 Shared fate | done | #015 |
-| P0 | D5 Math puzzle gate (`gate.math`) | todo | — |
+| P0 | D8 World 3 · 3-1 Link Up (Duo proof) | done | #016 |
+| P0 | D5 Math puzzle gate (`gate.math`) + 3-2 | todo | — |
 | P1 | D6 Cannon sections | todo | — |
 | P1 | D7 Boss fights + power-ups | todo | — |
 
@@ -72,6 +73,7 @@
 - T+4:10 — Duo camera follows the midpoint with a gentle zoom-out past 8 tiles; any death kills both (a safe precursor to D4) and restart re-spawns both. Phase shifts check both bodies; the camera target and shared goal are Duo-only.
 - T+4:20 — D3: chain = pure velocity spring (no physics callbacks, pull applied once per frame after player updates) + one DOM layer with 18 reused links. Screen mapping uses `camera.worldView` and cached canvas rect (refreshed on scale resize), so zoom/FIT letterboxing stay aligned; `prefers-reduced-motion` removes sag; Graphics fallback if the DOM path fails.
 - T+4:30 — D4: `SharedFate` is the single source of team-death truth; priority is snap > fall > P1 > P2. `updateChain` only sets `chainSnapped` (no death inside the spring path), then `update()` asks the pure rule once. Hazard/enemy callbacks pass their player tag; `die()` still owns the `dying` guard, one shared life, one hurt SFX, anti-farm rollback and the restart that re-spawns both at the checkpoint. Solo pit death remains silent and unchanged.
+- T+4:40 — D8/3-1: World 3 is registered as a third world, but entry is gated in Solo by a modal that switches the persisted mode to Duo before starting; cards and the world header show `DUO ONLY`. `FINAL_LEVEL_ID` is explicit (`3-4`) so finishing 3-1 is a normal `LEVEL COMPLETE` while 3-2–3-4 are still being built. The level itself is pure chain teaching: no enemies or hazards, only 3/4/3-tile gaps, a two-step high ledge, one checkpoint and a 3-shard gate.
 
 ## Asset Credits
 - Procedural art/audio — our team — original (canvas textures in `src/core/textures.ts`, WebAudio in `src/systems/Sfx.ts`)
@@ -204,3 +206,12 @@
 - **Verified:** typecheck ✅ · unit **80/80** (12 files) · validate ✅ (6 levels) · build ✅ · `npm run check` ✅ · Playwright **6/6** ✅ · zero collected console errors
 - **Commit:** `Feat: D4 shared fate`
 - **Notes / follow-ups:** Shields/power-ups can later absorb a hit before `die()` without changing the pure priority rule. Next in the approved build order: World 3-1 Duo proof, then D5 math gate + 3-2.
+
+### [#016] D8/3-1 — World 3 proof: Link Up
+- **Type:** level · **Priority:** P0 · **Req/Score:** Duo Mode D8 + World 3 (newContent.md §12)
+- **What:** Registered **World 3 · The Chained Archive** and authored **3-1 Link Up** (frost): safe flat start, 3/4/3-tile gaps to stagger jumps, one-way anchor ledges for the third shard, a checkpoint before the final climb, exactly 3 shards and a 3-shard Cipher Gate, ORACLE chain hints, coins and goal. No enemies or hazards in the teaching level. Level Select shows `DUO ONLY` on the card and world header; Solo entry opens a modal, and `Enter` switches the saved mode to Duo before starting (never a one-player chain level). Added `FINAL_LEVEL_ID = '3-4'` so 2-4 and 3-1 show normal completion while the rest of World 3 is under construction. Updated the World 2 E2E from "final screen" to "completion screen" because 2-4 now unlocks 3-1.
+- **Files:** `src/levels/world3/3-1.json` (new), `src/levels/worlds.ts`, `src/scenes/LevelSelectScene.ts`, `src/scenes/ResultScene.ts`, `tests/e2e/duo.spec.ts`, `tests/e2e/world2.spec.ts`, `README.md`, `progress.md`
+- **How to test:** `npm run dev` → Title → `2` Duo → Enter → `U` → `↓` ×2 → Enter. Play 3-1 with arrows + `/` (P1) and WASD + `Q` (P2): cross each gap one decoder at a time, climb the high ledge for shard 3, touch the terminal, open the gate, both stand on the goal. In Solo, select World 3: the `DUO ONLY` modal appears and `Enter` switches mode first.
+- **Verified:** validate ✅ (7 levels, 0 warnings) · typecheck ✅ · unit **80/80** (12 files) · build ✅ · `npm run check` ✅ · Playwright **7/7** ✅ (new World 3 Solo-prompt + 3-1 shard/gate/goal path; World 2 completion updated) · zero collected console errors
+- **Commit:** `Feat: D8 World 3-1 Link Up`
+- **Notes / follow-ups:** 3-2 Saw Lock adds `gate.math` (D5), then cannon 3-3, bosses 3-4. The anchor ledge is intentionally optional to the route but required for the third shard, so one decoder can hold the low ground while the other climbs.

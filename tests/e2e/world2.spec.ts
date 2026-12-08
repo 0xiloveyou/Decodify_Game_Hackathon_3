@@ -53,7 +53,7 @@ async function gameState(page: Page): Promise<Record<string, unknown>> {
   });
 }
 
-test('world 2: story, shift, shards open the gate, final screen', async ({ page }) => {
+test('world 2: story, shift, shards open the gate, completion screen', async ({ page }) => {
   const errors = collectErrors(page);
   await bootToSelect(page);
 
@@ -160,7 +160,8 @@ test('world 2: story, shift, shards open the gate, final screen', async ({ page 
       .map((object: any) => object.text)
       .join(' | ');
   });
-  expect(resultTitle).toContain('ARCHIVE DECODED');
+  // World 3 now follows 2-4, so this is a normal completion, not the finale.
+  expect(resultTitle).toContain('LEVEL COMPLETE');
   expect(errors, errors.join('\n')).toEqual([]);
 });
 

@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { bus } from '@/core/EventBus';
-import { getLevel, nextLevel } from '@/levels/worlds';
+import { FINAL_LEVEL_ID, getLevel, nextLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
 import { computeRank, RANK_COLOR } from '@/systems/Rank';
 import { save } from '@/systems/SaveManager';
@@ -28,7 +28,9 @@ export class ResultScene extends Phaser.Scene {
     const next = nextLevel(data.levelId);
     const best = save.bestFor(data.levelId);
     const isDaily = data.levelId === 'daily';
-    const isFinal = complete && !next && !isDaily;
+    // Explicit finale: World 3 is being built level by level, so "no next
+    // level" is not the same as "the end of the game".
+    const isFinal = complete && data.levelId === FINAL_LEVEL_ID && !isDaily;
     const title = isDaily && complete ? 'DAILY CIPHER CLEARED' : isFinal ? 'ARCHIVE DECODED' : complete ? 'LEVEL COMPLETE' : 'GAME OVER';
     const rank = computeRank({
       complete,
