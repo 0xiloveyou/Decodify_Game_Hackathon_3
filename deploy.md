@@ -25,8 +25,8 @@ npm run preview      # serve dist/ locally
 2. One full playthrough of the **preview** build (not just dev): death, `R`, pause, level complete, phase shift.
 
 ## Verification status (this workspace)
-- `validate` PASS (8 levels) | `typecheck` PASS | unit tests PASS (89) | `build` PASS.
-- `npm run check` PASS. The 7 existing Playwright E2E tests and the focused D5 solve/restart test each pass against the production preview using the installed Chrome channel. Zero collected browser console errors.
+- `validate` PASS (9 levels) | `typecheck` PASS | unit tests PASS (94) | `build` PASS.
+- `npm run check` PASS. The full Playwright E2E suite passes 8/8 against the production preview using the installed Chrome channel. Zero collected browser console errors.
 
 ## Hosting (`vite.config.ts` already sets `base: './'`)
 - **Vercel (recommended):** import repo → framework *Vite* → build `npm run build` → output `dist` → Node 22.

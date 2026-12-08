@@ -250,5 +250,5 @@
 - **Files:** `src/scenes/GameScene.ts`, `src/entities/CannonLauncher.ts`, `src/levels/worlds.ts`, `src/levels/world3/3-3.json`, `progress.md`
 - **How to test:** Enter Duo and unlock 3-3. Board with P1 Down + P2 S; aim with P1 Up/Down and set power with P2 W/S; fire with Space. Miss a landing strip to test checkpoint respawn.
 - **Verified:** `npm run check` PASS (9 levels, 94/94 unit tests, production build); full existing Playwright suite PASS (8/8).
-- **Commit:** pending
-- **Notes / follow-ups:** D7 bosses and power-ups remain; neither is part of 3-3?s cannon task.
+- **Commit:** `e2889db Feat: D6 co-op cannons and 3-3 Cannon Run`
+- **Notes / follow-ups:** D7 bosses and power-ups remain; neither is part of the 3-3 cannon task.
