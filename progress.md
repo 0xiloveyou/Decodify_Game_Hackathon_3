@@ -1,0 +1,143 @@
+# Decodify — Progress Log
+
+## Current Status
+- Hackathon clock: T+3:40 · Feature freeze at T+4:15
+- Phase: Feature-complete, verification + docs
+- Last verification: validate PASS (6 levels) · typecheck PASS · unit tests PASS (55) · build PASS · **Playwright E2E PASS (4 tests, real Chrome)** — scripts run via Bun because `node`/`npm` are not on PATH
+- Next task: record the 2–5 min video, deploy, and run `npm.cmd run check` + `npm.cmd run test:e2e` on a Node machine for the final gate
+- Blockers: no git repo (no commits possible), no `node`/`npm` on PATH (so `npm run check` cannot run here), no Playwright-installed Chromium (E2E was run against the installed Chrome channel)
+
+## Requirement Tracker
+| R1 Name | R2 Playable | R3 Levels | R4 Mechanic | R5 Polish | R6 README | R7 Check+Video | AI |
+| ✅ | ✅ | ✅ 4/4 | ✅ | ✅ | ✅ | ⬜* | ✅ |
+
+\* Final submission gate still needs `npm run check` exit 0 on a Node machine and the demo video; browser playthrough is now verified.
+
+## Feature Tracker
+| Pri | Feature | Status (todo/doing/done/cut) | Entry # |
+| P0 | Cipher Shift | done | #003 |
+| P0 | Cipher Shard + Cipher Gate | done | #004 |
+| P0 | Checkpoint terminal | done | #004 |
+| P0 | Glitch Crawler | done | #004 |
+| P0 | World 2 levels + frost theme | done | #005 |
+| P0 | Level Select redesign + world tabs | done | #006 |
+| P0 | Procedural SFX + mute | done | #007 |
+| P0 | Story intro + title rebrand | done | #002 |
+| P1 | ORACLE AI NPC + fallback | done | #008 |
+| P1 | Daily Cipher (procedural + AI) | done | #008 |
+| P1 | Result rank screen + run stats | done | #006 |
+| P1 | Save v2 best time/shards | done | #006 |
+| P1 | Pause restart checkpoint/start, mute | done | #006 |
+
+## Known Issues
+- [x] B1 Level Select overflow — rebuilt with world tabs + grid — fixed #006
+- [x] B2 coin/score farming — attempt snapshot/restore — fixed #007
+- [x] B3 no checkpoints — SaveTerminal + GameState checkpoint — fixed #004
+- [x] B4 inconsistent damage — unified `die()`: spikes and enemy hits both cost a life + respawn — fixed #007
+- [x] B5 game over leaves player moving — `dying/finished` freeze — fixed #007
+- [x] B6 starter branding — title/subtitle/footer/world names — fixed #002
+- [x] B7 Level Select keyboard nav — arrows + world tabs + quick digits — fixed #006
+- [x] B8 no reactive HUD — lives/coins/shards/phase/timer/AI badge — fixed #006
+- [x] B9 stacked key listeners — single `keydown` handler removed on shutdown — fixed #007
+- [x] B10 hint toast — `H` re-shows, toast lasts 4.2 s — fixed #007
+- [x] Browser verification — Playwright with installed Chrome passed smoke + World 2/Daily specs; zero console errors — fixed #010
+- [x] B11 Level Select arrow keys dead — InputManager `preventDefault()` made Phaser ignore the events — removed (page is `overflow: hidden`) — fixed #010
+- [x] Offline AI probe logged a 502 console error — probing is now opt-in via `VITE_AI_*`; default build makes no request — fixed #010
+- [ ] Daily Cipher "AI online" path is untested against a live gateway here (offline procedural path is covered by tests) — medium
+- [ ] `npm run check` / Playwright-installed-Chromium run not possible here (no npm, no downloaded browsers) — run on a Node machine — medium
+
+## Decisions
+- T+0:00 — Theme "The Frozen Cipher" (midnight navy / ice blue / cipher green) — cohesive decoding identity per requirement §8.
+- T+0:00 — Cipher Shift is the signature mechanic: Encrypted = "phaseA" blocks solid, Decoded = "phaseB" blocks solid, refused when it would trap the player.
+- T+0:00 — Verification uses Bun because `node`/`npm` are absent from PATH; scripts themselves are unchanged.
+- T+0:00 — No git repo present; commits are deferred (logged, not skipped silently).
+- T+0:20 — World 1 retheme limited to names/theme + ORACLE intro to preserve the tested starter layouts; World 2 is new content.
+- T+1:30 — Daily Cipher always prepares a procedural level immediately, then upgrades to the AI layout in the background; no spinner ever blocks play.
+- T+2:40 — Firewall/PacketDrone/ice-slide/assist mode were cut in favour of the required core + polish + AI track (requirement §13 cut list).
+
+## Asset Credits
+- Procedural art/audio — our team — original (canvas textures in `src/core/textures.ts`, WebAudio in `src/systems/Sfx.ts`)
+
+## Log
+
+### [#001] Setup — verified baseline
+- **Type:** docs
+- **Priority:** P0 · **Req/Score:** R7
+- **What:** Read requirement.md + entire starter. Confirmed baseline: typecheck clean, 25 unit tests pass.
+- **Files:** `progress.md` (new), `deploy.md` (new)
+- **How to test:** `bun run typecheck` → 0; `bun run test` → 25 passed
+- **Verified:** typecheck ✅ test ✅ · no Node on PATH, used Bun
+- **Commit:** none (no git repository)
+- **Notes / follow-ups:** Build P0 mechanics next; keep `npm run check` green at milestones.
+
+### [#002] Rebrand — "Decodify — The Frozen Cipher"
+- **Type:** polish · **Priority:** P0 · **Req/Score:** R1, R5, Identity
+- **What:** Frost title screen (snowfall, glitch logo), new subtitle/footer; renamed index title, README heading, World 1 levels; ORACLE intro in 1-2.
+- **Files:** `src/scenes/BootScene.ts`, `index.html`, `README.md`, `src/levels/world1/1-1.json`, `1-2.json`, `src/config/theme.ts`, `src/types.ts`, `src/data/legend.ts`
+- **How to test:** Title shows `DECODIFY` + "The Frozen Cipher — shift reality, decode the Archive".
+- **Verified:** typecheck ✅ test ✅ validate ✅ (browser pending)
+- **Commit:** none (no git repository)
+
+### [#003] Cipher Shift core
+- **Type:** feature · **Priority:** P0 · **Req/Score:** R4, Creativity
+- **What:** Encrypted/Decoded phase flip (`Shift`/`X`, touch ⇄), 250 ms cooldown, trap refusal with buzz + toast, phase tint flash.
+- **Files:** `src/systems/PhaseSystem.ts` (new), `src/systems/LevelManager.ts`, `src/scenes/GameScene.ts`, `src/systems/InputManager.ts`, `src/ui/TouchControls.ts`, `src/core/textures.ts`, `tests/unit/phaseSystem.test.ts` (new)
+- **How to test:** In 2-1, stand in the magenta wall and shift; try shifting while a block would overlap (denied).
+- **Verified:** typecheck ✅ test ✅ (6 phase tests)
+
+### [#004] Original entities + checkpoints
+- **Type:** feature · **Priority:** P0 · **Req/Score:** R4
+- **What:** Cipher Shard (rising SFX), Cipher Gate (requires N, opens with chord), Save Terminal (checkpoint + SAVED), Glitch Crawler (telegraph then 2-tile blink). Registered all types.
+- **Files:** `src/entities/CipherShard.ts`, `CipherGate.ts`, `SaveTerminal.ts`, `enemies/GlitchCrawler.ts` (new), `src/content/index.ts`, `src/systems/GameState.ts`, `src/core/animations.ts`, `src/scenes/GameScene.ts`
+- **How to test:** Collect 3 shards in 2-1 → gate opens; touch terminal → die → respawn at terminal.
+- **Verified:** typecheck ✅ validate ✅ test ✅
+- **Notes:** Firewall/drone cut per §13; Glitch Crawler fulfils the original-enemy slot.
+
+### [#005] World 2 levels
+- **Type:** level · **Priority:** P0 · **Req/Score:** R3
+- **What:** Added 2-1 Frozen Index, 2-2 Bit-Flip Halls, 2-3 Firewall Ascent, 2-4 Archive Core; frost theme; hints for ORACLE; registered world "The Frozen Archive".
+- **Files:** `src/levels/world2/2-1…2-4.json` (new), `src/levels/worlds.ts`, `src/config/theme.ts`
+- **How to test:** `bun scripts/validate-levels.ts` → 6 valid; U unlocks all.
+- **Verified:** validate ✅ 6 levels, 0 warnings; typecheck ✅
+- **Notes:** 2-3 uses spikes (Firewall cut) but keeps the vertical-climb timing.
+
+### [#006] UI flow: Level Select, HUD, Result, Pause, Story
+- **Type:** feature · **Priority:** P0/P1 · **Req/Score:** R5, Polish
+- **What:** World-tab level select with stats cards; reactive HUD; result screen with time/deaths/shards/score + animated S/A/B/C rank; ending "ARCHIVE DECODED"; pause restart checkpoint/start + mute; 3-panel story before 2-1; save v2 with migration.
+- **Files:** `src/scenes/LevelSelectScene.ts`, `HudScene.ts`, `ResultScene.ts`, `PauseScene.ts`, `StoryScene.ts` (new), `src/systems/Rank.ts` (new), `SaveManager.ts`, `src/config/game.ts`, `src/main.ts`, `tests/unit/rank.test.ts` (new)
+- **How to test:** Level Select arrows/D/U; complete 2-4 → ARCHIVE DECODED; pause → restart from checkpoint.
+- **Verified:** typecheck ✅ test ✅ build ✅
+
+### [#007] Audio, juice, death rules, anti-farm
+- **Type:** polish · **Priority:** P0 · **Req/Score:** R5, B2/B4/B5/B9/B10
+- **What:** Procedural WebAudio SFX singleton with persisted mute; jump/land squash; unified death (spike = enemy = life + respawn); attempt snapshot rollback; single keydown handler removed on shutdown; H re-shows hint.
+- **Files:** `src/systems/Sfx.ts` (new), `src/entities/Player.ts`, `src/scenes/GameScene.ts`, `HudScene.ts`, `PauseScene.ts`, `src/systems/GameState.ts`
+- **How to test:** Collect coins → die → coins roll back; M toggles audio; spam R then Esc (no double pause).
+- **Verified:** typecheck ✅ test ✅ build ✅
+
+### [#008] AI track — ORACLE + Daily Cipher
+- **Type:** ai · **Priority:** P1 · **Req/Score:** AI +15%
+- **What:** 3 s cached gateway probe; ORACLE background lines (sanitize, fallback table, level hints after 3+ deaths); Daily Cipher card prepares procedural instantly and upgrades to AI layout; strict guard + `validateLevel` + entity whitelist + size limits; localStorage cache; HUD AI badge.
+- **Files:** `src/ai/aiStatus.ts`, `oracle.ts`, `proceduralLevel.ts`, `levelGen.ts`, `cache.ts` (new), `src/scenes/LevelSelectScene.ts`, `HudScene.ts`, `GameScene.ts`, `tests/unit/oracle.test.ts`, `levelGen.test.ts` (new)
+- **How to test:** No gateway → badge offline, ORACLE fallback speaks, Daily Cipher plays; gateway on → lines/layout change; garbage reply → fallback (guard tests).
+- **Verified:** typecheck ✅ test ✅ (49 total) build ✅; live-gateway path not testable here
+
+### [#009] Docs + final verification
+- **Type:** docs · **Priority:** P0 · **Req/Score:** R6, R7
+- **What:** Rewrote README with judge quickstart, levels, mechanics, controls, AI behaviour, credits; updated deploy notes; tracker status.
+- **Files:** `README.md`, `deploy.md`, `progress.md`
+- **How to test:** Read README; validate/typecheck/test/build.
+- **Verified:** validate ✅ 6 levels · typecheck ✅ · test ✅ 49 · build ✅ (Vite 1.28 MB chunk warning only). `npm run check` could not run: script shells out to missing `npm`. Playwright: no browsers installed.
+- **Notes / follow-ups:** Run `npm.cmd run check` and `npm.cmd run test:e2e` on a Node machine; do one manual playthrough; record video; deploy.
+
+### [#010] Real-browser E2E pass + two bug fixes
+- **Type:** test / bugfix · **Priority:** P0 · **Req/Score:** R2, R7, AI
+- **What:** Ran Playwright against the production preview using the installed Chrome channel. Added `tests/e2e/world2.spec.ts` covering: world switch, story intro, phase shift both ways, 3 shards opening the gate, offline HUD badge, 2-4 → "ARCHIVE DECODED", and Daily Cipher starting offline. Found and fixed two real bugs:
+  1. `InputManager` called `preventDefault()` on arrows/A/D; Phaser ignores `defaultPrevented` events, so Level Select arrow navigation never fired. Removed the suppression (page already has `overflow: hidden`).
+  2. The offline AI probe produced a 502 console error in preview. Probing is now opt-in via `VITE_AI_BASE_URL`/`VITE_AI_API_KEY`, so default builds make no request and log nothing.
+  Also moved the Daily shortcut from `D` (captured by movement) to `G`.
+- **Files:** `tests/e2e/world2.spec.ts` (new), `src/systems/InputManager.ts`, `src/ai/client.ts`, `src/ai/aiStatus.ts`, `src/scenes/LevelSelectScene.ts`, `README.md`
+- **How to test:** `npx playwright install chromium` then `npm run test:e2e` (or use Chrome channel as done here).
+- **Verified:** Playwright E2E **4/4 passed** (smoke ×2 + world2/daily ×2), zero console errors; validate ✅ typecheck ✅ unit 49 ✅ build ✅
+- **Commit:** none (no git repository)
+- **Notes:** Live gateway path still unverified; offline behaviour fully exercised.
