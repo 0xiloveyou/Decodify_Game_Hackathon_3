@@ -25,6 +25,7 @@ import { isSnapped, pullVelocities } from '@/systems/ChainPhysics';
 import { LevelManager } from '@/systems/LevelManager';
 import { PhaseSystem, otherPhase, type PhaseRect } from '@/systems/PhaseSystem';
 import { save } from '@/systems/SaveManager';
+import { shouldTeamDie, type TeamDeathCause } from '@/systems/SharedFate';
 import { sfx } from '@/systems/Sfx';
 import { TuningPanel } from '@/ui/TuningPanel';
 import { ChainOverlay } from '@/ui/ChainOverlay';
@@ -65,6 +66,7 @@ export class GameScene extends Phaser.Scene {
   private tuning?: TuningPanel;
   private followTarget?: Phaser.GameObjects.Image;
   private chain?: ChainOverlay;
+  private chainSnapped = false;
   private goalTouchAt = { p1: Number.NEGATIVE_INFINITY, p2: Number.NEGATIVE_INFINITY };
   private partnerToastAt = Number.NEGATIVE_INFINITY;
   private readonly phases = new PhaseSystem();
@@ -90,6 +92,7 @@ export class GameScene extends Phaser.Scene {
     this.followTarget = undefined;
     this.chain?.destroy();
     this.chain = undefined;
+    this.chainSnapped = false;
     this.goalTouchAt = { p1: Number.NEGATIVE_INFINITY, p2: Number.NEGATIVE_INFINITY };
     this.partnerToastAt = Number.NEGATIVE_INFINITY;
     this.phases.reset();
@@ -197,15 +200,27 @@ export class GameScene extends Phaser.Scene {
     this.carryRiders();
     this.checkDuoGoal(time);
 
-    const fell =
-      this.player.y > this.level.heightPx + 120 ||
-      (this.player2 ? this.player2.y > this.level.heightPx + 120 : false);
-    if (fell) this.die();
+    if (this.player2) {
+      const fate = shouldTeamDie({
+        p1Alive: !this.player.dead,
+        p2Alive: !this.player2.dead,
+        p1Y: this.player.y,
+        p2Y: this.player2.y,
+        killY: this.level.heightPx + 120,
+        chainSnapped: this.chainSnapped,
+      });
+      if (fate.dead) this.die(fate.cause);
+    } else if (this.player.y > this.level.heightPx + 120) {
+      // Solo keeps the original silent pit death.
+      this.die();
+    }
   }
 
   /** Keep the midpoint target and pull the zoom back for wide splits. */
   private updateDuoCamera(delta: number): void {
-    if (!this.player2 || !this.followTarget) return;    const midX = (this.player.x + this.player2.x) / 2;
+    if (!this.player2 || !this.followTarget) return;
+
+    const midX = (this.player.x + this.player2.x) / 2;
     const midY = (this.player.y + this.player2.y) / 2;
     this.followTarget.setPosition(midX, midY);
 
@@ -235,8 +250,8 @@ export class GameScene extends Phaser.Scene {
     this.chain?.update(a, b);
 
     if (isSnapped(a, b, DUO.chain.snapLength)) {
-      bus.emit('toast', { text: 'CHAIN SNAPPED' });
-      this.die();
+      // The team-fate check in `update()` turns this into one shared death.
+      this.chainSnapped = true;
       return;
     }
 
@@ -334,11 +349,11 @@ export class GameScene extends Phaser.Scene {
     });
 
     this.physics.add.overlap(player, this.groups.enemies, (_p, object) => {
-      this.handleEnemy(object as Enemy, player);
+      this.handleEnemy(object as Enemy, player, tag);
     });
 
     this.physics.add.overlap(player, this.groups.hazards, () => {
-      this.die();
+      this.die(tag);
     });
 
     this.physics.add.overlap(player, this.groups.springs, (_p, object) => {
@@ -411,7 +426,7 @@ export class GameScene extends Phaser.Scene {
     this.burst(shard.x, shard.y, 0x7ef2d0, 12);
   }
 
-  private handleEnemy(enemy: Enemy, player: Player): void {
+  private handleEnemy(enemy: Enemy, player: Player, tag: 'p1' | 'p2'): void {
     if (!enemy.alive) return;
 
     const stomping = player.body.velocity.y > 40 && player.body.bottom <= enemy.body.top + 18;
@@ -428,7 +443,7 @@ export class GameScene extends Phaser.Scene {
 
     if (!player.hurt(enemy.x, this.time.now)) return;
     this.burst(player.x, player.y, 0xff6b6b, 5);
-    this.die();
+    this.die(tag);
   }
 
   private handleSpring(spring: Spring, player: Player): void {
@@ -502,10 +517,13 @@ export class GameScene extends Phaser.Scene {
 
   /* ------------------------------------------------------------- state */
 
-  /** Unified death: costs a life, rolls back attempt totals, respawns. */
-  private die(): void {
+  /** Unified death: costs one shared life, rolls back attempt totals, respawns. */
+  private die(cause: TeamDeathCause | null = null): void {
     if (this.dying || this.finished) return;
     this.dying = true;
+
+    if (cause === 'snap') bus.emit('toast', { text: 'CHAIN SNAPPED' });
+    else if (cause === 'fall') bus.emit('toast', { text: 'BOTH DECODERS FELL' });
 
     this.player.kill();
     this.player2?.kill();

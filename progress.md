@@ -1,10 +1,10 @@
 # Decodify — Progress Log
 
 ## Current Status
-- Hackathon clock: T+3:40 · Feature freeze at T+4:15
-- Phase: Duo Mode build — D1–D3 complete, D4 next
-- Last verification: validate PASS (6 levels) · typecheck PASS · unit tests PASS (74) · build PASS · `npm run check` PASS · **Playwright E2E PASS (6 tests, real Chromium)**
-- Next task: **D4 — Shared Fate** (newContent.md §8); then World 3-1 proof
+- Hackathon clock: T+4:30 · Duo Mode build in progress
+- Phase: Duo Mode build — D1–D4 complete, D5 next
+- Last verification: validate PASS (6 levels) · typecheck PASS · unit tests PASS (80 / 12 files) · build PASS · `npm run check` PASS · **Playwright E2E PASS (6 tests, real Chromium)**
+- Next task: **D5 — Math Puzzle Gate** (newContent.md §9) after the 3-1 Duo proof
 - Blockers: none for coding. Live AI gateway path still unverified (offline path covered) — not required for Duo.
 
 ## Requirement Tracker
@@ -31,7 +31,7 @@
 | P0 | D1 Mode Select + save v3 | done | #011 |
 | P0 | D2 Second player + input split + camera + shared goal | done | #013 |
 | P0 | D3 Chain physics + HTML/CSS overlay | done | #014 |
-| P0 | D4 Shared fate | todo | — |
+| P0 | D4 Shared fate | done | #015 |
 | P0 | D5 Math puzzle gate (`gate.math`) | todo | — |
 | P1 | D6 Cannon sections | todo | — |
 | P1 | D7 Boss fights + power-ups | todo | — |
@@ -54,7 +54,7 @@
 - [x] `npm run check` / Playwright-installed-Chromium run — resolved: npm + Chromium are available, `npm run check` PASS and E2E 5/5 PASS
 - [x] E2E was load-flaky with 2 workers — `playwright.config.ts` now pins `workers: 1`; 5/5 stable, fixed #011
 - [x] Duo had no chain until D3 — fixed: `ChainPhysics` spring + pooled DOM overlay, snap kills the team, one layer after `R`
-- [ ] Shared-fate causes are still collapsed to "any death kills both" until D4 — expected, tracked above
+- [x] Shared-fate causes were collapsed to "any death kills both" — D4 now assigns `p1`/`p2`/`fall`/`snap`, keeps one team guard and toasts the cause — fixed #015
 
 ## Decisions
 - T+0:00 — Theme "The Frozen Cipher" (midnight navy / ice blue / cipher green) — cohesive decoding identity per requirement §8.
@@ -71,6 +71,7 @@
 - T+4:10 — D2: `Player` reads an injected `ControlSource`; solo uses the old merged bindings on `p1()`, Duo splits arrows (`p1`) from WASD (`p2`). No key is shared. BIT is a procedural `hero-bit` texture with its own animation keys, not a tint.
 - T+4:10 — Duo camera follows the midpoint with a gentle zoom-out past 8 tiles; any death kills both (a safe precursor to D4) and restart re-spawns both. Phase shifts check both bodies; the camera target and shared goal are Duo-only.
 - T+4:20 — D3: chain = pure velocity spring (no physics callbacks, pull applied once per frame after player updates) + one DOM layer with 18 reused links. Screen mapping uses `camera.worldView` and cached canvas rect (refreshed on scale resize), so zoom/FIT letterboxing stay aligned; `prefers-reduced-motion` removes sag; Graphics fallback if the DOM path fails.
+- T+4:30 — D4: `SharedFate` is the single source of team-death truth; priority is snap > fall > P1 > P2. `updateChain` only sets `chainSnapped` (no death inside the spring path), then `update()` asks the pure rule once. Hazard/enemy callbacks pass their player tag; `die()` still owns the `dying` guard, one shared life, one hurt SFX, anti-farm rollback and the restart that re-spawns both at the checkpoint. Solo pit death remains silent and unchanged.
 
 ## Asset Credits
 - Procedural art/audio — our team — original (canvas textures in `src/core/textures.ts`, WebAudio in `src/systems/Sfx.ts`)
@@ -194,3 +195,12 @@
 - **Verified:** typecheck ✅ · unit **74/74** (11 files) · validate ✅ · build ✅ · `npm run check` ✅ · Playwright **6/6** ✅ including chain-layer count/links/pointer-events before and after restart; screenshot reviewed for alignment.
 - **Commit:** `Feat: D3 chain physics + DOM chain overlay`
 - **Notes / follow-ups:** DOM link nodes are created once and only transform/class changes per frame. D4 will formalise causes and shield-style exceptions around the same `die()` path.
+
+### [#015] D4 — Shared fate
+- **Type:** feature · **Priority:** P0 · **Req/Score:** Duo Mode D4 (newContent.md §8)
+- **What:** New pure `SharedFate.shouldTeamDie` with deterministic priority **snap > fall > P1 > P2** and 6 unit tests. `GameScene` now sets `chainSnapped` instead of killing inside the chain spring, then evaluates team fate once per frame with `killY = level.heightPx + 120`. Hazard/enemy callbacks pass `p1`/`p2`; `die(cause)` owns the single `dying` guard, one shared life, one hurt SFX, anti-farm rollback, cause toasts (`CHAIN SNAPPED`, `BOTH DECODERS FELL`) and one restart that respawns both at the checkpoint (BIT one safe tile over). Stomping still bounces only the stomper. Solo pit death is unchanged and silent.
+- **Files:** `src/systems/SharedFate.ts` (new), `tests/unit/sharedFate.test.ts` (new), `src/scenes/GameScene.ts`, `README.md`, `progress.md`
+- **How to test:** Duo → 1-1. Touch a spike/enemy with either player: both die once, one life is lost and both respawn together. Fall into a pit: `BOTH DECODERS FELL`. Split past 420 px: `CHAIN SNAPPED`. Spam a hazard while dying: still one life lost. Solo still dies only on its own hazards/pits.
+- **Verified:** typecheck ✅ · unit **80/80** (12 files) · validate ✅ (6 levels) · build ✅ · `npm run check` ✅ · Playwright **6/6** ✅ · zero collected console errors
+- **Commit:** `Feat: D4 shared fate`
+- **Notes / follow-ups:** Shields/power-ups can later absorb a hit before `die()` without changing the pure priority rule. Next in the approved build order: World 3-1 Duo proof, then D5 math gate + 3-2.

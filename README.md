@@ -55,6 +55,7 @@ On the first night of December, the Great Archive froze and its data scrambled i
 | Tuning panel | `~` (backtick) |
 | Level Select | Arrows, `Enter`, `1-4`, `G` daily, `Tab` mode, `U` unlock all, `Esc` title |
 | Mode Select | `1` Solo / `2` Duo, arrows, `Enter` confirm, `Esc` title |
+| Touch | On-screen move / jump / shift controls |
 
 ### Duo Mode (beta)
 
@@ -63,8 +64,8 @@ On the first night of December, the Great Archive froze and its data scrambled i
 - **P2 (WASD):** A / D move, W jump, Q Cipher Shift. No key is shared with P1.
 - Camera follows the midpoint; the goal completes only when **both** players touch it (within 2 s). Coins, shards and score are shared. Touch controls are Solo-only.
 - **Chain:** a real HTML/CSS chain (18 reused link nodes, `pointer-events:none`) with a velocity-spring tether. Below 5 tiles it hangs slack with a Bézier sag; past 9 tiles it is taut and turns amber, then magenta near the 420 px snap limit (which kills the team). The chain is drawn above the canvas and re-created cleanly after `R`; reduced-motion removes the sag.
-- Shared-fate rules, math gates, cannons, bosses and World 3 are the next build steps (see `newContent.md`).
-| Touch | On-screen move / jump / shift controls |
+- **Shared fate:** one three-life pool. Enemy contact, spikes/saws, fire/water, a pit fall or a chain snap kills **both** decoders with one hurt sound and shake, then respawns both at the checkpoint (BIT one safe tile over). A snap toasts `CHAIN SNAPPED`; a fall toasts `BOTH DECODERS FELL`. The anti-farm snapshot rolls back shared coins, score and shards.
+- Math gates, cannons, bosses and World 3 are the next build steps (see `newContent.md`).
 
 ### Polish
 
@@ -83,8 +84,8 @@ On the first night of December, the Great Archive froze and its data scrambled i
 ### Technical Notes
 
 - Phaser 3.90, TypeScript strict, Vite 8, Vitest. No runtime dependencies added.
-- Pure, tested logic: `PhaseSystem` (flip/cooldown/trap refusal, now duo-aware), `ChainPhysics` (stretch/spring/damping/snap), `Rank`, ORACLE sanitize/fallback, procedural generator, generated-level guard, save v1→v3 migration.
-- Tests: **74 unit tests across 11 files**, plus level validation for all 6 authored levels.
+- Pure, tested logic: `PhaseSystem` (flip/cooldown/trap refusal, now duo-aware), `ChainPhysics` (stretch/spring/damping/snap), `SharedFate` (priority-ordered team death causes), `Rank`, ORACLE sanitize/fallback, procedural generator, generated-level guard, save v1→v3 migration.
+- Tests: **80 unit tests across 12 files**, plus level validation for all 6 authored levels.
 - Offline-first: no network request ever blocks gameplay or the boot flow.
 
 ### Asset Credits
