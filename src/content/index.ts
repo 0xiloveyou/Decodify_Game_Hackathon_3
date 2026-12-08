@@ -1,6 +1,7 @@
 import { registerEntity } from '@/core/Registry';
 import { CipherGate } from '@/entities/CipherGate';
 import { CipherShard } from '@/entities/CipherShard';
+import { CannonLauncher } from '@/entities/CannonLauncher';
 import { Coin } from '@/entities/Coin';
 import { Firewall } from '@/entities/Firewall';
 import { Goal } from '@/entities/Goal';
@@ -97,6 +98,17 @@ registerEntity('gate.math', (scene, spec) => {
     height: Number(spec.height ?? 4),
     topic: typeof spec.topic === 'string' ? spec.topic : 'mix',
     id: typeof spec.id === 'string' ? spec.id : undefined,
+  });
+});
+
+registerEntity('launcher.cannon', (scene, spec) => {
+  const tileSize = scene.level.tileSize;
+  const hazard = spec.hazard === 'fire' ? 'fire' : 'water';
+  return new CannonLauncher(scene, spec.x, spec.y, {
+    landX1: Number(spec.landX1 ?? 0) * tileSize,
+    landX2: Number(spec.landX2 ?? 0) * tileSize,
+    landY: Number(spec.landY ?? 0) * tileSize,
+    hazard,
   });
 });
 

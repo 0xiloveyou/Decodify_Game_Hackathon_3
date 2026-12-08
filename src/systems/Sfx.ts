@@ -12,6 +12,7 @@ export type SfxName =
   | 'shift'
   | 'denied'
   | 'gate'
+  | 'cannon'
   | 'checkpoint'
   | 'levelClear'
   | 'select';
@@ -108,6 +109,10 @@ class Sfx {
         this.tone('triangle', 523, 523, 0.25, 0.05);
         this.tone('triangle', 659, 659, 0.25, 0.05, 0.05);
         this.tone('triangle', 784, 784, 0.3, 0.05, 0.1);
+        break;
+      case 'cannon':
+        this.noise(0.2, 0.16);
+        this.tone('sawtooth', 190, 55, 0.28, 0.08);
         break;
       case 'checkpoint':
         this.tone('sine', 880, 880, 0.12, 0.05);

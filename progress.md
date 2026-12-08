@@ -4,7 +4,7 @@
 - Hackathon clock: T+4:40 · Duo Mode build in progress
 - Phase: Duo Mode build - D1-D5 + D8/3-1/3-2 P0 complete; D6 in progress
 - Last verification: `npm run check` PASS (8 levels, 94 unit tests, build) | Cannon-focused tests PASS (5/5)
-- Next task: D6b - Cannon runtime + level 3-3 (newContent.md section 10)
+- Next task: D6b2 - Cannon aiming, firing, landing and 3-3 (newContent.md section 10)
 - Blockers: none for coding. Live AI gateway path still unverified (offline path covered) — not required for Duo.
 
 ## Requirement Tracker
@@ -233,3 +233,13 @@
 - **Verified:** `npm run check` PASS; 8 levels valid, typecheck PASS, 94/94 unit tests, production build PASS. Vite retains its existing >500 KB chunk advisory.
 - **Commit:** pending
 - **Notes / follow-ups:** Cannon entity, aiming controls, landing failure/checkpoint behavior and World 3-3 are D6b.
+
+
+### [#019] D6b1 - Cannon launcher entity and presentation
+- **Type:** feature foundation | **Priority:** P1 | **Req/Score:** Duo Mode D6 (newContent.md section 10)
+- **What:** Added `launcher.cannon` entity registration with landing-zone and hazard metadata, a procedural cannon texture, and the cannon firing SFX/event contract.
+- **Files:** `src/entities/CannonLauncher.ts` (new), `src/content/index.ts`, `src/core/textures.ts`, `src/systems/Sfx.ts`, `src/types.ts`, `progress.md`
+- **How to test:** `npm run check`.
+- **Verified:** PASS; 8 levels valid, typecheck PASS, 94/94 unit tests, production build PASS.
+- **Commit:** pending
+- **Notes / follow-ups:** Aiming, partner coordination, flight, failure/restart behavior and 3-3 are D6b2.

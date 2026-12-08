@@ -94,6 +94,7 @@ export interface GameEvents {
   'puzzle:solved': { gateId: string };
   'puzzle:failed': { gateId: string; lockoutMs: number };
   'puzzle:closed': { gateId: string };
+  'cannon:fired': { angleDeg: number; power: number; hazard: 'water' | 'fire' };
   'ai:status': { online: boolean };
   toast: { text: string };
   'tuning:changed': { key: string; value: number };

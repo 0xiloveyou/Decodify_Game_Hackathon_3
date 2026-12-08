@@ -39,6 +39,7 @@ export const TEX = {
   firewall: 'firewall',
   sawWall: 'saw-wall',
   sawBlade: 'saw-blade',
+  cannon: 'cannon',
 } as const;
 
 /** The hero sheet is 8 frames of 32×32, laid out left to right. */
@@ -710,6 +711,29 @@ function drawSawBlade(ctx: Ctx): void {
   ctx.fill();
 }
 
+function drawCannon(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 48, 32);
+  ctx.fillStyle = '#25364a';
+  rounded(ctx, 3, 15, 39, 13, 5);
+  ctx.fill();
+  ctx.fillStyle = '#8fd3ff';
+  rounded(ctx, 5, 10, 32, 12, 5);
+  ctx.fill();
+  ctx.fillStyle = '#b7e6ff';
+  rounded(ctx, 8, 10, 23, 4, 3);
+  ctx.fill();
+  ctx.fillStyle = '#14283c';
+  ctx.fillRect(32, 12, 13, 8);
+  ctx.fillStyle = '#ffb454';
+  ctx.fillRect(37, 13, 7, 6);
+  ctx.fillStyle = '#7ef2d0';
+  ctx.fillRect(8, 24, 6, 4);
+  ctx.fillRect(31, 24, 6, 4);
+  ctx.strokeStyle = '#0b1426';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(2, 14, 41, 14);
+}
+
 /* ------------------------------------------------------------------- entry */
 
 export function createGameTextures(scene: Phaser.Scene): void {
@@ -728,6 +752,7 @@ export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.firewall, 24, 96, drawFirewall);
   makeCanvas(scene, TEX.sawWall, 32, 128, drawSawWall);
   makeCanvas(scene, TEX.sawBlade, 32, 32, drawSawBlade);
+  makeCanvas(scene, TEX.cannon, 48, 32, drawCannon);
   makeCanvas(scene, TEX.spike, 32, 32, drawSpike);
   makeCanvas(scene, TEX.spring, 32, 32, drawSpring);
   makeCanvas(scene, TEX.platform, 96, 24, drawPlatform);
