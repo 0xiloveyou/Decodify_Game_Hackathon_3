@@ -14,12 +14,14 @@ import type { Coin } from '@/entities/Coin';
 import type { Enemy } from '@/entities/Enemy';
 import type { MovingPlatform } from '@/entities/MovingPlatform';
 import type { MathGate } from '@/entities/MathGate';
+import type { CannonLauncher } from '@/entities/CannonLauncher';
 import type { Npc } from '@/entities/Npc';
 import type { Player } from '@/entities/Player';
 import type { SaveTerminal } from '@/entities/SaveTerminal';
 import type { Spring } from '@/entities/Spring';
 import { getLevel, nextLevel } from '@/levels/worlds';
 import { generateMathPuzzle } from '@/systems/MathPuzzle';
+import { launchVelocity, landsInZone, samplePath } from '@/systems/Cannon';
 import { gameState } from '@/systems/GameState';
 import { gameMode } from '@/systems/GameMode';
 import { input } from '@/systems/InputManager';
@@ -44,6 +46,7 @@ export interface WorldGroups {
   mathGates: Phaser.Physics.Arcade.StaticGroup;
   checkpoints: Phaser.Physics.Arcade.StaticGroup;
   platforms: Phaser.Physics.Arcade.Group;
+  cannons: Phaser.GameObjects.Group;
 }
 
 interface GameSceneData {
@@ -76,6 +79,22 @@ export class GameScene extends Phaser.Scene {
   private readonly phases = new PhaseSystem();
   /** Last-seen platform positions, so we can compute their per-frame motion. */
   private platformPrev = new Map<MovingPlatform, { x: number; y: number }>();
+  private cannon?: CannonLauncher;
+  private cannonAim?: Phaser.GameObjects.Container;
+  private cannonPath?: Phaser.GameObjects.Graphics;
+  private cannonAngle = 45;
+  private cannonPower = 8;
+  private cannonP1At = Number.NEGATIVE_INFINITY;
+  private cannonP2At = Number.NEGATIVE_INFINITY;
+  private cannonWasP1Down = false;
+  private cannonWasP2Down = false;
+  private cannonFlight = false;
+  private cannonFlightElapsed = 0;
+  private cannonUsed = new Set<CannonLauncher>();
+  private cannonList: CannonLauncher[] = [];
+  private cannonExpectedLanding = false;
+  private cannonPromptAt = Number.NEGATIVE_INFINITY;
+  private aimKeys?: { up: Phaser.Input.Keyboard.Key; down: Phaser.Input.Keyboard.Key; w: Phaser.Input.Keyboard.Key; s: Phaser.Input.Keyboard.Key };
 
   constructor() {
     super(SCENES.GAME);
@@ -97,6 +116,16 @@ export class GameScene extends Phaser.Scene {
     this.chain?.destroy();
     this.chain = undefined;
     this.chainSnapped = false;
+    this.cannon = undefined;
+    this.cannonAim?.destroy();
+    this.cannonAim = undefined;
+    this.cannonPath?.destroy();
+    this.cannonPath = undefined;
+    this.cannonFlight = false;
+    this.cannonUsed.clear();
+    this.cannonP1At = this.cannonP2At = Number.NEGATIVE_INFINITY;
+    this.cannonWasP1Down = this.cannonWasP2Down = false;
+    this.cannonPromptAt = Number.NEGATIVE_INFINITY;
     this.goalTouchAt = { p1: Number.NEGATIVE_INFINITY, p2: Number.NEGATIVE_INFINITY };
     this.partnerToastAt = Number.NEGATIVE_INFINITY;
     this.phases.reset();
@@ -122,10 +151,13 @@ export class GameScene extends Phaser.Scene {
       mathGates: this.physics.add.staticGroup(),
       checkpoints: this.physics.add.staticGroup(),
       platforms: this.physics.add.group({ allowGravity: false }),
+      cannons: this.add.group(),
     };
 
     this.level = new LevelManager(this, def);
     this.level.build();
+    this.cannonList = this.groups.cannons.getChildren() as CannonLauncher[];
+    this.aimKeys = this.input.keyboard?.addKeys('UP,DOWN,W,S') as typeof this.aimKeys;
 
     const checkpoint = gameState.checkpoint;
     const atCheckpoint = checkpoint && checkpoint.levelId === def.id;
@@ -178,6 +210,9 @@ export class GameScene extends Phaser.Scene {
       this.chain = undefined;
       this.tuning?.destroy();
       this.tuning = undefined;
+      this.cannonAim?.destroy();
+      this.cannonPath?.destroy();
+      this.cannonList = [];
     });
   }
 
@@ -189,8 +224,11 @@ export class GameScene extends Phaser.Scene {
 
     if (this.finished || this.dying) return;
 
-    this.player.update(time, delta);
-    this.player2?.update(time, delta);
+    if (!this.cannon) {
+      this.player.update(time, delta);
+      this.player2?.update(time, delta);
+    }
+    if (this.updateCannon(time, delta)) return;
     this.updateDuoCamera(delta);
     this.updateChain(delta);
 
@@ -223,6 +261,156 @@ export class GameScene extends Phaser.Scene {
       // Solo keeps the original silent pit death.
       this.die();
     }
+  }
+
+  /** Co-op cannon boarding, aiming and flight. Returns true while cannons own input. */
+  private updateCannon(time: number, delta: number): boolean {
+    const partner = this.player2;
+    const keyboard = this.input.keyboard;
+    if (!partner || !keyboard || this.cannonList.length === 0) return false;
+
+    if (this.cannon) {
+      this.updateDuoCamera(delta);
+      this.chain?.update({ x: this.player.x, y: this.player.y }, { x: partner.x, y: partner.y });
+      if (!this.cannonFlight) {
+        const keys = this.aimKeys;
+        if (keys) {
+          if (Phaser.Input.Keyboard.JustDown(keys.up)) this.cannonAngle = Math.min(80, this.cannonAngle + 2);
+          if (Phaser.Input.Keyboard.JustDown(keys.down)) this.cannonAngle = Math.max(20, this.cannonAngle - 2);
+          if (Phaser.Input.Keyboard.JustDown(keys.w)) this.cannonPower = Math.min(10, this.cannonPower + 1);
+          if (Phaser.Input.Keyboard.JustDown(keys.s)) this.cannonPower = Math.max(1, this.cannonPower - 1);
+        }
+        this.drawCannonAim();
+        return true;
+      }
+
+      const shiftP1 = input.p1().consumeShift();
+      const shiftP2 = input.p2().consumeShift();
+      if (shiftP1 || shiftP2) this.tryPhaseShift();
+      this.cannonFlightElapsed += delta;
+      if (this.cannonExpectedLanding && this.player.body.blocked.down && partner.body.blocked.down &&
+        this.player.x >= this.cannon.landX1 && this.player.x <= this.cannon.landX2 &&
+        partner.x >= this.cannon.landX1 && partner.x <= this.cannon.landX2) {
+        const center = (this.cannon.landX1 + this.cannon.landX2) / 2;
+        this.player.setPosition(center - 20, this.cannon.landY - 14);
+        partner.setPosition(center + 20, this.cannon.landY - 14);
+        this.player.body.setVelocity(0, 0);
+        partner.body.setVelocity(0, 0);
+        this.cannonUsed.add(this.cannon);
+        this.cannonFlight = false;
+        this.cannon = undefined;
+        this.cannonAim?.destroy(); this.cannonAim = undefined;
+        this.cannonPath?.destroy(); this.cannonPath = undefined;
+        return false;
+      }
+      if (this.cannonFlightElapsed > 6500 || Math.min(this.player.y, partner.y) > this.cannon.landY + 100) {
+        sfx.play('hurt');
+        this.cannonFlight = false;
+        this.cannonAim?.destroy(); this.cannonAim = undefined;
+        this.cannonPath?.destroy(); this.cannonPath = undefined;
+        this.die('fall');
+      }
+      return true;
+    }
+
+    if (this.cannonFlight) return true;
+    let closest: CannonLauncher | undefined;
+    let closestDistance = Number.POSITIVE_INFINITY;
+    for (const launcher of this.cannonList) {
+      if (this.cannonUsed.has(launcher)) continue;
+      const d1 = Phaser.Math.Distance.Between(this.player.x, this.player.y, launcher.x, launcher.y);
+      const d2 = Phaser.Math.Distance.Between(partner.x, partner.y, launcher.x, launcher.y);
+      const distance = Math.max(d1, d2);
+      if (distance <= this.level.tileSize * 3 && distance < closestDistance) {
+        closest = launcher;
+        closestDistance = distance;
+      }
+    }
+    if (!closest) {
+      this.cannonP1At = this.cannonP2At = Number.NEGATIVE_INFINITY;
+      this.cannonWasP1Down = this.cannonWasP2Down = false;
+      return false;
+    }
+
+    if (time - this.cannonPromptAt > 2200) {
+      this.cannonPromptAt = time;
+      bus.emit('toast', { text: 'ENTER CANNON: press Down (P1) / S (P2)' });
+    }
+
+    const p1Down = input.p1().down;
+    const p2Down = input.p2().down;
+    if (time - this.cannonP1At > 2000) this.cannonP1At = Number.NEGATIVE_INFINITY;
+    if (time - this.cannonP2At > 2000) this.cannonP2At = Number.NEGATIVE_INFINITY;
+    if (p1Down && !this.cannonWasP1Down) this.cannonP1At = time;
+    if (p2Down && !this.cannonWasP2Down) this.cannonP2At = time;
+    this.cannonWasP1Down = p1Down;
+    this.cannonWasP2Down = p2Down;
+    if (Math.abs(this.cannonP1At - this.cannonP2At) <= 2000) {
+      this.cannon = closest;
+      this.cannonAngle = 45;
+      this.cannonPower = gameMode.difficulty === 'easy' ? 8 : 9;
+      this.cannonFlight = false;
+      this.player.body.setVelocity(0, 0); partner.body.setVelocity(0, 0);
+      this.player.body.enable = false; partner.body.enable = false;
+      this.player.setVisible(false); partner.setVisible(false);
+      this.cannonAim = this.add.container(0, 0).setScrollFactor(0).setDepth(DEPTH.overlay);
+      this.cannonAim.add(this.add.text(GAME.WIDTH / 2, 72, 'CANNON AIM', {
+        fontFamily: GAME.MONO, fontSize: '20px', color: '#7ef2d0', backgroundColor: '#101a2acc',
+        padding: { x: 12, y: 8 },
+      }).setOrigin(0.5));
+      this.cannonAim.add(this.add.text(GAME.WIDTH / 2, 108, '', {
+        fontFamily: GAME.MONO, fontSize: '14px', color: '#ffffff', backgroundColor: '#101a2acc',
+        padding: { x: 10, y: 6 },
+      }).setOrigin(0.5).setName('cannon-values'));
+      this.cannonPath = this.add.graphics().setDepth(DEPTH.effects);
+      sfx.play('select');
+      this.drawCannonAim();
+      return true;
+    }
+    return false;
+  }
+
+  private drawCannonAim(): void {
+    if (!this.cannon || !this.cannonAim || !this.cannonPath) return;
+    const values = this.cannonAim.getByName('cannon-values') as Phaser.GameObjects.Text;
+    values.setText(`P1 UP/DOWN: ANGLE ${this.cannonAngle}°   P2 W/S: POWER ${this.cannonPower}   SPACE: FIRE`);
+    this.cannonPath.clear();
+    if (gameMode.difficulty === 'hard') return;
+    const velocity = launchVelocity({ angleDeg: this.cannonAngle, power: this.cannonPower }, 1000);
+    const points = samplePath(this.cannon.x, this.cannon.y, velocity, TUNING.gravity, 0.08,
+      gameMode.difficulty === 'easy' ? 38 : 16);
+    this.cannonPath.fillStyle(0x7ef2d0, 0.85);
+    for (let i = 0; i < points.length; i += 2) {
+      const point = points[i];
+      if (point) this.cannonPath.fillCircle(point.x, point.y, 2.5);
+    }
+  }
+
+  private fireCannon(): void {
+    if (!this.cannon || this.cannonFlight || !this.player2) return;
+    const velocity = launchVelocity({ angleDeg: this.cannonAngle, power: this.cannonPower }, 1000);
+    const path = samplePath(this.cannon.x, this.cannon.y, velocity, TUNING.gravity, 0.04, 220);
+    this.cannonExpectedLanding = landsInZone(path, {
+      x1: this.cannon.landX1, x2: this.cannon.landX2, y: this.cannon.landY,
+    });
+    this.cannonFlightElapsed = 0;
+    this.cannonFlight = true;
+    this.player.setPosition(this.cannon.x - 20, this.cannon.y);
+    this.player2.setPosition(this.cannon.x + 20, this.cannon.y);
+    for (const player of [this.player, this.player2]) {
+      player.setVisible(true);
+      player.body.enable = true;
+      player.body.setAllowGravity(true);
+      player.body.setVelocity(velocity.vx, velocity.vy);
+    }
+    this.cannonAim?.destroy(); this.cannonAim = undefined;
+    this.cannonPath?.destroy(); this.cannonPath = undefined;
+    this.cameras.main.shake(180, 0.012);
+    this.cameras.main.flash(90, 255, 236, 178);
+    this.physics.world.pause();
+    this.time.delayedCall(55, () => this.physics.world.resume());
+    sfx.play('cannon');
+    bus.emit('cannon:fired', { angleDeg: this.cannonAngle, power: this.cannonPower, hazard: this.cannon.hazard });
   }
 
   /** Keep the midpoint target and pull the zoom back for wide splits. */
@@ -432,6 +620,10 @@ export class GameScene extends Phaser.Scene {
   }
 
   private onKeyDown = (event: KeyboardEvent): void => {
+    if (this.cannon) {
+      if (event.code === 'Space' || event.code === 'Enter') this.fireCannon();
+      return;
+    }
     switch (event.code) {
       case 'Escape':
       case 'KeyP':

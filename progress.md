@@ -2,9 +2,9 @@
 
 ## Current Status
 - Hackathon clock: T+4:40 · Duo Mode build in progress
-- Phase: Duo Mode build - D1-D5 + D8/3-1/3-2 P0 complete; D6 in progress
-- Last verification: `npm run check` PASS (8 levels, 94 unit tests, build) | Cannon-focused tests PASS (5/5)
-- Next task: D6b2 - Cannon aiming, firing, landing and 3-3 (newContent.md section 10)
+- Phase: Duo Mode build - D1-D6 + D8/3-1/3-2 P0/P1 complete; D7 next
+- Last verification: `npm run check` PASS (9 levels, 94 unit tests, production build) | Playwright 8/8 PASS
+- Next task: D7 boss fights + power-ups (newContent.md section 11)
 - Blockers: none for coding. Live AI gateway path still unverified (offline path covered) — not required for Duo.
 
 ## Requirement Tracker
@@ -34,7 +34,7 @@
 | P0 | D4 Shared fate | done | #015 |
 | P0 | D8 World 3 · 3-1 Link Up (Duo proof) | done | #016 |
 | P0 | D5 Math puzzle gate (`gate.math`) + 3-2 | done | #017 |
-| P1 | D6 Cannon sections | todo | — |
+| P1 | D6 Cannon sections + World 3-3 | done | #020 |
 | P1 | D7 Boss fights + power-ups | todo | — |
 
 ## Known Issues
@@ -231,7 +231,7 @@
 - **Files:** `src/systems/Cannon.ts` (new), `tests/unit/cannon.test.ts` (new), `README.md`, `progress.md`
 - **How to test:** `npm test -- --run tests/unit/cannon.test.ts`; cases cover 45-degree symmetry, power/range scaling, aim clamps, path length, and zone hits/misses.
 - **Verified:** `npm run check` PASS; 8 levels valid, typecheck PASS, 94/94 unit tests, production build PASS. Vite retains its existing >500 KB chunk advisory.
-- **Commit:** pending
+- **Commit:** `171b14f Feat: D6a cannon ballistics`
 - **Notes / follow-ups:** Cannon entity, aiming controls, landing failure/checkpoint behavior and World 3-3 are D6b.
 
 
@@ -241,5 +241,14 @@
 - **Files:** `src/entities/CannonLauncher.ts` (new), `src/content/index.ts`, `src/core/textures.ts`, `src/systems/Sfx.ts`, `src/types.ts`, `progress.md`
 - **How to test:** `npm run check`.
 - **Verified:** PASS; 8 levels valid, typecheck PASS, 94/94 unit tests, production build PASS.
-- **Commit:** pending
+- **Commit:** `36694c8 Feat: D6b1 cannon launcher entity and presentation`
 - **Notes / follow-ups:** Aiming, partner coordination, flight, failure/restart behavior and 3-3 are D6b2.
+
+### [#020] D6b2 - Co-op cannon gameplay + 3-3 Cannon Run
+- **Type:** feature / level | **Priority:** P1 | **Req/Score:** Duo Mode D6 (newContent.md section 10)
+- **What:** Both players board within two seconds; P1 aims and P2 sets power. Difficulty controls the dotted trajectory preview. Firing launches both players, emits `cannon:fired`, adds brief hitstop and camera feedback, allows mid-air Cipher Shift, and lands or costs one shared life at the prior checkpoint. Authored 3-3 with two cannon sections and a checkpoint before each; registered it in World 3 progression.
+- **Files:** `src/scenes/GameScene.ts`, `src/entities/CannonLauncher.ts`, `src/levels/worlds.ts`, `src/levels/world3/3-3.json`, `progress.md`
+- **How to test:** Enter Duo and unlock 3-3. Board with P1 Down + P2 S; aim with P1 Up/Down and set power with P2 W/S; fire with Space. Miss a landing strip to test checkpoint respawn.
+- **Verified:** `npm run check` PASS (9 levels, 94/94 unit tests, production build); full existing Playwright suite PASS (8/8).
+- **Commit:** pending
+- **Notes / follow-ups:** D7 bosses and power-ups remain; neither is part of 3-3?s cannon task.

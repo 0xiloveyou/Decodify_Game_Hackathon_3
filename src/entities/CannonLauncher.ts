@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { DEPTH } from '@/config/game';
 import { TEX } from '@/core/textures';
+import type { GameScene } from '@/scenes/GameScene';
 
 export type CannonHazard = 'water' | 'fire';
 
@@ -19,7 +20,7 @@ export class CannonLauncher extends Phaser.GameObjects.Image {
   readonly hazard: CannonHazard;
 
   constructor(
-    scene: Phaser.Scene,
+    scene: GameScene,
     x: number,
     y: number,
     options: CannonLauncherOptions,
@@ -31,5 +32,6 @@ export class CannonLauncher extends Phaser.GameObjects.Image {
     this.hazard = options.hazard;
     this.setDisplaySize(48, 32).setDepth(DEPTH.items);
     scene.add.existing(this);
+    scene.groups.cannons.add(this);
   }
 }
