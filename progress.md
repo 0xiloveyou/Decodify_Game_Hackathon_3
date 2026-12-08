@@ -2,9 +2,9 @@
 
 ## Current Status
 - Hackathon clock: T+3:40 · Feature freeze at T+4:15
-- Phase: Duo Mode build — D1 + D2 complete, D3 next
-- Last verification: validate PASS (6 levels) · typecheck PASS · unit tests PASS (66) · build PASS · `npm run check` PASS · **Playwright E2E PASS (6 tests, real Chromium)**
-- Next task: **D3 — chain physics + HTML/CSS overlay** (newContent.md §7); then D4 shared fate → 3-1
+- Phase: Duo Mode build — D1–D3 complete, D4 next
+- Last verification: validate PASS (6 levels) · typecheck PASS · unit tests PASS (74) · build PASS · `npm run check` PASS · **Playwright E2E PASS (6 tests, real Chromium)**
+- Next task: **D4 — Shared Fate** (newContent.md §8); then World 3-1 proof
 - Blockers: none for coding. Live AI gateway path still unverified (offline path covered) — not required for Duo.
 
 ## Requirement Tracker
@@ -30,7 +30,7 @@
 | P1 | Pause restart checkpoint/start, mute | done | #006 |
 | P0 | D1 Mode Select + save v3 | done | #011 |
 | P0 | D2 Second player + input split + camera + shared goal | done | #013 |
-| P0 | D3 Chain physics + HTML/CSS overlay | todo | — |
+| P0 | D3 Chain physics + HTML/CSS overlay | done | #014 |
 | P0 | D4 Shared fate | todo | — |
 | P0 | D5 Math puzzle gate (`gate.math`) | todo | — |
 | P1 | D6 Cannon sections | todo | — |
@@ -53,7 +53,8 @@
 - [ ] Daily Cipher "AI online" path is untested against a live gateway here (offline procedural path is covered by tests) — medium
 - [x] `npm run check` / Playwright-installed-Chromium run — resolved: npm + Chromium are available, `npm run check` PASS and E2E 5/5 PASS
 - [x] E2E was load-flaky with 2 workers — `playwright.config.ts` now pins `workers: 1`; 5/5 stable, fixed #011
-- [ ] Duo gameplay is chain-less until D3 lands — expected, tracked above
+- [x] Duo had no chain until D3 — fixed: `ChainPhysics` spring + pooled DOM overlay, snap kills the team, one layer after `R`
+- [ ] Shared-fate causes are still collapsed to "any death kills both" until D4 — expected, tracked above
 
 ## Decisions
 - T+0:00 — Theme "The Frozen Cipher" (midnight navy / ice blue / cipher green) — cohesive decoding identity per requirement §8.
@@ -69,6 +70,7 @@
 - T+4:00 — `playwright.config.ts` pins `workers: 1`: the real-time-heavy specs were flaky under two workers on this laptop.
 - T+4:10 — D2: `Player` reads an injected `ControlSource`; solo uses the old merged bindings on `p1()`, Duo splits arrows (`p1`) from WASD (`p2`). No key is shared. BIT is a procedural `hero-bit` texture with its own animation keys, not a tint.
 - T+4:10 — Duo camera follows the midpoint with a gentle zoom-out past 8 tiles; any death kills both (a safe precursor to D4) and restart re-spawns both. Phase shifts check both bodies; the camera target and shared goal are Duo-only.
+- T+4:20 — D3: chain = pure velocity spring (no physics callbacks, pull applied once per frame after player updates) + one DOM layer with 18 reused links. Screen mapping uses `camera.worldView` and cached canvas rect (refreshed on scale resize), so zoom/FIT letterboxing stay aligned; `prefers-reduced-motion` removes sag; Graphics fallback if the DOM path fails.
 
 ## Asset Credits
 - Procedural art/audio — our team — original (canvas textures in `src/core/textures.ts`, WebAudio in `src/systems/Sfx.ts`)
@@ -183,3 +185,12 @@
 - **Verified:** typecheck ✅ · unit **66/66** (10 files) · validate ✅ (6 levels) · build ✅ · `npm run check` ✅ · Playwright **6/6** (new duo spec + 5 existing) ✅ · zero collected console errors
 - **Commit:** `Feat: D2 second player + split input + duo camera`
 - **Notes / follow-ups:** The chain (D3) and the full SharedFate rules (D4) are next; the current "any death kills both" path is deliberately minimal so no Duo state can strand one player. `LevelDef.playerStart2` is validated (inside map, not solid).
+
+### [#014] D3 — Chain physics + HTML/CSS chain overlay
+- **Type:** feature · **Priority:** P0 · **Req/Score:** Duo Mode D3 (newContent.md §7)
+- **What:** New pure `ChainPhysics` (stretch, snap, symmetric velocity spring, axis-only damping, capped pull, saturating past max length) with 8 unit tests. `ChainOverlay` draws 18 reused DOM links above the canvas along a quadratic Bézier (sag only when slack), tinting green → amber → magenta as tension approaches the snap limit; it is `pointer-events:none`, maps world→screen through `camera.worldView` + cached canvas rect, respects reduced motion, cleans up on shutdown, and falls back to a Phaser Graphics line if the DOM layer cannot be built. `GameScene` applies the spring once per frame and the chain snaps the team at 420 px; `R` re-creates exactly one layer.
+- **Files:** `src/config/duo.ts` (new), `src/systems/ChainPhysics.ts` (new), `src/ui/ChainOverlay.ts` (new), `src/scenes/GameScene.ts`, `tests/unit/chainPhysics.test.ts` (new), `tests/e2e/duo.spec.ts`, `README.md`
+- **How to test:** Duo → 1-1. Walk P1 and P2 apart: slack chain sags, then goes amber. Keep running until it goes magenta or snaps (`CHAIN SNAPPED`, life lost). Press `R`: exactly one `#chain-layer` remains (checked in E2E), never two. On a reduced-motion OS the chain is a straight line.
+- **Verified:** typecheck ✅ · unit **74/74** (11 files) · validate ✅ · build ✅ · `npm run check` ✅ · Playwright **6/6** ✅ including chain-layer count/links/pointer-events before and after restart; screenshot reviewed for alignment.
+- **Commit:** `Feat: D3 chain physics + DOM chain overlay`
+- **Notes / follow-ups:** DOM link nodes are created once and only transform/class changes per frame. D4 will formalise causes and shield-style exceptions around the same `die()` path.

@@ -72,6 +72,23 @@ test('duo: player 2 exists, moves with WASD, and the goal waits for both', async
   // P2's `D` must not drag P1 (P1 is arrows-only in Duo).
   expect(Math.abs(moved.p1x - start.p1x)).toBeLessThan(6);
 
+  const chainCount = async (): Promise<{ layers: number; links: number; pointer: string | null }> =>
+    page.evaluate(() => {
+      const layer = document.getElementById('chain-layer');
+      return {
+        layers: document.querySelectorAll('#chain-layer').length,
+        links: layer?.querySelectorAll('.chain-link').length ?? 0,
+        pointer: layer ? getComputedStyle(layer).pointerEvents : null,
+      };
+    });
+
+  expect(await chainCount()).toEqual({ layers: 1, links: 18, pointer: 'none' });
+
+  // Restart must clean up and recreate exactly one overlay (no DOM leak).
+  await page.keyboard.press('r');
+  await page.waitForTimeout(900);
+  expect(await chainCount()).toEqual({ layers: 1, links: 18, pointer: 'none' });
+
   // One player on the goal is not enough.
   await page.evaluate(() => {
     const scene = (window as GameWindow).__DECODIFY__!.scene.getScene('Game');
@@ -81,10 +98,14 @@ test('duo: player 2 exists, moves with WASD, and the goal waits for both', async
   expect(await activeScenes(page)).toContain('Game');
   expect(await activeScenes(page)).not.toContain('Result');
 
-  // Both players complete it.
+  // Both players complete it (the chain pulls a lone player off the goal, so
+  // teleport the pair together — the same way two people would stand there).
   await page.evaluate(() => {
     const scene = (window as GameWindow).__DECODIFY__!.scene.getScene('Game');
-    scene.player2.body.reset(scene.level.goal.x, scene.level.goal.y - 40);
+    const x = scene.level.goal.x;
+    const y = scene.level.goal.y - 40;
+    scene.player.body.reset(x, y);
+    scene.player2.body.reset(x, y);
   });
   await expect.poll(() => activeScenes(page)).toContain('Result');
 

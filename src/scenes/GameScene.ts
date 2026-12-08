@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { getOracleLines } from '@/ai/oracle';
 import { DEPTH, GAME, SCENES } from '@/config/game';
+import { DUO } from '@/config/duo';
 import { TUNING } from '@/config/physics';
 import { resolveTheme } from '@/config/theme';
 import { createBackground } from '@/core/background';
@@ -20,11 +21,13 @@ import { getLevel, nextLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
 import { gameMode } from '@/systems/GameMode';
 import { input } from '@/systems/InputManager';
+import { isSnapped, pullVelocities } from '@/systems/ChainPhysics';
 import { LevelManager } from '@/systems/LevelManager';
 import { PhaseSystem, otherPhase, type PhaseRect } from '@/systems/PhaseSystem';
 import { save } from '@/systems/SaveManager';
 import { sfx } from '@/systems/Sfx';
 import { TuningPanel } from '@/ui/TuningPanel';
+import { ChainOverlay } from '@/ui/ChainOverlay';
 import type { LevelDef, RunResult } from '@/types';
 
 export interface WorldGroups {
@@ -61,6 +64,7 @@ export class GameScene extends Phaser.Scene {
   private dying = false;
   private tuning?: TuningPanel;
   private followTarget?: Phaser.GameObjects.Image;
+  private chain?: ChainOverlay;
   private goalTouchAt = { p1: Number.NEGATIVE_INFINITY, p2: Number.NEGATIVE_INFINITY };
   private partnerToastAt = Number.NEGATIVE_INFINITY;
   private readonly phases = new PhaseSystem();
@@ -84,6 +88,8 @@ export class GameScene extends Phaser.Scene {
     this.dying = false;
     this.player2 = undefined;
     this.followTarget = undefined;
+    this.chain?.destroy();
+    this.chain = undefined;
     this.goalTouchAt = { p1: Number.NEGATIVE_INFINITY, p2: Number.NEGATIVE_INFINITY };
     this.partnerToastAt = Number.NEGATIVE_INFINITY;
     this.phases.reset();
@@ -131,6 +137,13 @@ export class GameScene extends Phaser.Scene {
 
     this.setupCamera();
     this.setupCollisions();
+    if (this.player2) {
+      try {
+        this.chain = new ChainOverlay(this);
+      } catch {
+        this.chain = undefined;
+      }
+    }
     this.refreshOracle();
 
     // HUD is a parallel scene so it never scrolls or fades with the camera.
@@ -153,6 +166,8 @@ export class GameScene extends Phaser.Scene {
     this.events.once('shutdown', () => {
       this.input.keyboard?.off('keydown', this.onKeyDown);
       this.scene.stop(SCENES.HUD);
+      this.chain?.destroy();
+      this.chain = undefined;
       this.tuning?.destroy();
       this.tuning = undefined;
     });
@@ -169,6 +184,7 @@ export class GameScene extends Phaser.Scene {
     this.player.update(time, delta);
     this.player2?.update(time, delta);
     this.updateDuoCamera(delta);
+    this.updateChain(delta);
 
     if (gameMode.isDuo) {
       const p1 = input.p1().consumeShift();
@@ -189,8 +205,7 @@ export class GameScene extends Phaser.Scene {
 
   /** Keep the midpoint target and pull the zoom back for wide splits. */
   private updateDuoCamera(delta: number): void {
-    if (!this.player2 || !this.followTarget) return;
-    const midX = (this.player.x + this.player2.x) / 2;
+    if (!this.player2 || !this.followTarget) return;    const midX = (this.player.x + this.player2.x) / 2;
     const midY = (this.player.y + this.player2.y) / 2;
     this.followTarget.setPosition(midX, midY);
 
@@ -205,6 +220,37 @@ export class GameScene extends Phaser.Scene {
       tiles > 8 ? Phaser.Math.Clamp(1 - (tiles - 8) * 0.025, 0.75, 1) : 1;
     const cam = this.cameras.main;
     cam.zoom += (targetZoom - cam.zoom) * Math.min(1, delta / 90);
+  }
+
+  /**
+   * Pull both bodies along the chain axis, then redraw the overlay.
+   * Runs once per frame in `update()` — never inside a physics callback.
+   */
+  private updateChain(delta: number): void {
+    const partner = this.player2;
+    if (!partner) return;
+
+    const a = { x: this.player.x, y: this.player.y };
+    const b = { x: partner.x, y: partner.y };
+    this.chain?.update(a, b);
+
+    if (isSnapped(a, b, DUO.chain.snapLength)) {
+      bus.emit('toast', { text: 'CHAIN SNAPPED' });
+      this.die();
+      return;
+    }
+
+    const dt = Math.min(delta, 40) / 1000;
+    const result = pullVelocities(
+      a,
+      b,
+      { x: this.player.body.velocity.x, y: this.player.body.velocity.y },
+      { x: partner.body.velocity.x, y: partner.body.velocity.y },
+      DUO.chain,
+      dt,
+    );
+    this.player.body.setVelocity(result.va.x, result.va.y);
+    partner.body.setVelocity(result.vb.x, result.vb.y);
   }
 
   /** Both players must touch the goal (within 2 s of each other) in Duo. */
