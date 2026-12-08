@@ -40,6 +40,11 @@ async function bootToLevel(page: Page): Promise<void> {
   await bootToTitle(page);
 
   await page.keyboard.press('Enter');
+  await page.waitForTimeout(300);
+  expect(await activeScenes(page)).toContain('ModeSelect');
+
+  // Default mode is Solo; confirm it to reach Level Select.
+  await page.keyboard.press('Enter');
   await page.waitForTimeout(400);
   expect(await activeScenes(page)).toContain('LevelSelect');
 

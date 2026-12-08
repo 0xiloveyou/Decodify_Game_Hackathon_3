@@ -1,4 +1,5 @@
 import { SAVE_KEY } from '@/config/game';
+import type { Difficulty, GameMode } from '@/types';
 
 /** Minimal storage interface so the save system is testable in Node. */
 export interface StorageLike {
@@ -17,17 +18,37 @@ export interface BestEntry {
 }
 
 export interface SaveData {
-  version: 2;
+  version: 3;
   /** Level ids the player may enter. */
   unlocked: string[];
   /** Personal bests per level id. */
   best: Record<string, BestEntry>;
+  /** Last chosen game mode, restored on the next session. */
+  mode: GameMode;
+  /** Last chosen Duo difficulty. */
+  difficulty: Difficulty;
 }
 
 const DEFAULT_UNLOCKED = ['1-1'];
+const MODES: readonly GameMode[] = ['solo', 'duo'];
+const DIFFICULTIES: readonly Difficulty[] = ['easy', 'normal', 'hard'];
+
+function isMode(value: unknown): value is GameMode {
+  return typeof value === 'string' && (MODES as readonly string[]).includes(value);
+}
+
+function isDifficulty(value: unknown): value is Difficulty {
+  return typeof value === 'string' && (DIFFICULTIES as readonly string[]).includes(value);
+}
 
 function defaultSave(): SaveData {
-  return { version: 2, unlocked: [...DEFAULT_UNLOCKED], best: {} };
+  return {
+    version: 3,
+    unlocked: [...DEFAULT_UNLOCKED],
+    best: {},
+    mode: 'solo',
+    difficulty: 'normal',
+  };
 }
 
 function detectStorage(): StorageLike | null {
@@ -65,16 +86,20 @@ export class SaveManager {
   }
 
   private migrate(raw: Partial<SaveData>): SaveData {
-    // Accept v1 (starter) and v2 (best time + shards). Unknown versions reset.
+    // Accept v1 (starter), v2 (best time + shards) and v3 (mode + difficulty).
+    // Unknown versions reset. Fields are validated individually so one bad
+    // value can never wipe a whole save.
     const version = (raw as { version?: number }).version;
-    if (version !== 1 && version !== 2) return defaultSave();
+    if (version !== 1 && version !== 2 && version !== 3) return defaultSave();
     return {
-      version: 2,
+      version: 3,
       unlocked:
         Array.isArray(raw.unlocked) && raw.unlocked.length > 0
           ? [...new Set([...DEFAULT_UNLOCKED, ...raw.unlocked])]
           : [...DEFAULT_UNLOCKED],
       best: raw.best && typeof raw.best === 'object' ? raw.best : {},
+      mode: isMode(raw.mode) ? raw.mode : 'solo',
+      difficulty: isDifficulty(raw.difficulty) ? raw.difficulty : 'normal',
     };
   }
 
@@ -92,7 +117,25 @@ export class SaveManager {
       version: this.data.version,
       unlocked: [...this.data.unlocked],
       best: { ...this.data.best },
+      mode: this.data.mode,
+      difficulty: this.data.difficulty,
     };
+  }
+
+  get lastMode(): GameMode {
+    return this.data.mode;
+  }
+
+  get difficulty(): Difficulty {
+    return this.data.difficulty;
+  }
+
+  /** Remember the mode pick. Safe to call every time the player confirms. */
+  rememberMode(mode: GameMode, difficulty: Difficulty): void {
+    if (this.data.mode === mode && this.data.difficulty === difficulty) return;
+    this.data.mode = isMode(mode) ? mode : 'solo';
+    this.data.difficulty = isDifficulty(difficulty) ? difficulty : 'normal';
+    this.persist();
   }
 
   isUnlocked(levelId: string): boolean {

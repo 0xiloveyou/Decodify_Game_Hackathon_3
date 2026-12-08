@@ -1,4 +1,4 @@
-# Decodify — newContent.md: DUO MODE "Chained Archive" (v1)
+# Decodify — newContent.md: DUO MODE "Chained Archive" (v2)
 
 > **AI agent (DeepSeek): read `requirement.md`, then `progress.md`, then THIS file. Every session.**
 > This file ADDS a feature. It does not replace `requirement.md`. If they conflict, `requirement.md` wins on rules (naming, `U` shortcut, offline-safe, no keys), and this file wins on Duo Mode design.
@@ -14,7 +14,7 @@
 4. No new npm dependencies. The chain visual uses plain **HTML + CSS** (a DOM overlay), the rest uses Phaser + existing systems.
 5. All new logic that can be pure (chain math, math puzzles, cannon ballistics, boss state machine, shared-fate rule) goes in **Phaser-free files with unit tests**.
 6. No `any`, no `@ts-ignore`, no `console.log`, no API keys.
-7. There is **no git repo**. Before each task, back up: `cp -r . ../Decodify_backup_<taskId>` (or zip the folder). If a task fails twice, restore the backup and log it as a `revert` entry.
+7. A git repo **now exists** (see `git log`). Before each task, commit the green state; after each passing task, commit again with `Feat: D<n> <name>`. If a task fails twice, `git restore .` back to the last green commit and log it as a `revert` entry. (If git is unavailable, zip `src tests` to `../Decodify_backup_<taskId>` first.)
 8. Time warning: feature freeze (T+4:15) is close or past. Duo Mode is big. Follow the **Cut List (section 12)** and build in the priority order. Never leave the game broken.
 
 ---
@@ -384,3 +384,174 @@ Fix only FAIL items, one at a time, and log each one.
 - The chain is a real DOM element, so screen recordings and the Playwright E2E will see it; keep it `pointer-events:none` so it never blocks the UI.
 - Duo on a single keyboard: some keyboards cannot register 3+ keys at once (key ghosting). Test P1 Up + P2 W + Right/D together. If one combination fails, move that action to another key and update the controls table here and in the README.
 - Free DeepSeek models forget fast: always paste only `newContent.md` + the one task section + the files it will edit, not the entire repo.
+
+---
+
+# Part II — "Archive Trials" (v2 addition, D11–D16)
+
+> This part is **additive**. Parts 0–18 still win on rules. Build Part II only after the Part I task it depends on is green. Every Part II task must leave the game shippable on its own.
+> Same rules: solo untouched, offline-first, no new npm dependencies, no `any`/`@ts-ignore`/`console.log`/API keys, pure logic in Phaser-free files with unit tests, max ~4 changed files per task (split a task into `<id>a` / `<id>b` if bigger).
+
+## 19. Continuation protocol (read this before every session)
+
+1. Read `requirement.md`, then `progress.md`, then this file.
+2. Find the **first** row below whose status in `progress.md` is not `done`, whose dependency is `done`, and whose Part I prerequisite (if any) is `done`. That is "the next step".
+3. Confirm the baseline is green (`npm run typecheck`, `npm test`). If not, fix that first — do not start a new task on a red baseline.
+4. Implement exactly that one task. Run the full gate in section 22. Append a `progress.md` entry with the real result.
+5. **Only if the gate passed**, commit and move to the next row. If a task fails twice, revert, mark it `blocked` with the reason, and pick the next unblocked row. Never fake a `done`.
+
+| Task | Depends on | Purpose | Priority |
+|---|---|---|---|
+| D1–D10 | see section 15 (Part I build order) | Duo Mode | P0/P1 |
+| D11 Training Protocol | D4 + D8 (3-1 exists) | teach chain/shared fate/puzzle without a wall of text | P0 |
+| D12 Echo Protocol | D2 + D3 + D8 | best-run ghost replay for both players | P1 |
+| D13 The Recursion | D5 + D6 + D7 | endless seeded duo gauntlet + local depth record | P1 |
+| D14 Input Remap & Access | D2 + D3 | rebinding, reduce-motion, high-contrast chain | P1 |
+| D15 Corrupter Trials | D7 | boss rush + power draft, unlocked after the final boss | P2 |
+| D16 Performance & Final Audit | all `done` rows | save v4, pooling, audit, docs | P0 (before submit) |
+
+> Status lives **only** in `progress.md` (`Feature Tracker` rows D1–D16). Do not duplicate status tables here; they drift.
+
+## 20. Quality bar shared by every Part II task
+
+- **Determinism:** anything seeded must produce identical output for the same seed on every platform (use the existing `mulberry32`-style PRNG; integer math only where the result matters).
+- **Reachability:** generated content must respect the chain rules — the partner is never required to be more than **8 tiles** away horizontally or **5 tiles** away vertically; max jump gap 4 tiles, max step-up 3 tiles.
+- **No frame-time allocation:** per-frame code in `update()` must not create arrays/objects/closures. Preallocate vectors, reuse pools, or compute scalars.
+- **Teardown:** every DOM node, listener, timer and tween a task adds is removed on scene `shutdown`/`destroy`. Reload, `R`, pause and mode-switch must not leak or duplicate.
+- **Input:** keyboard-only must complete every new screen; mouse is optional. Never call `preventDefault()` in `InputManager`. Never steal a key already used by movement in the same mode.
+- **Save safety:** unknown/corrupt values fall back to defaults, never throw; migrations keep old unlocks and bests.
+- **Economy:** no infinite farming — anything that grants coins/score must snapshot/restore through `GameState.captureAttempt()`/`restoreAttempt()`.
+- **Truthful docs:** update the unit-test count in `README.md` only after seeing it pass.
+
+## 21. Task D11 — Training Protocol (guided onboarding) (P0)
+
+**Goal:** teach the chain, shared fate and a math gate interactively inside 3-1, without blocking play and without a tutorial-only level. Returning players can skip it forever.
+
+- Pure state machine `src/systems/TutorialDirector.ts` (no Phaser):
+  ```ts
+  export type TutorialSignal = 'moved' | 'jumped' | 'bothJumped' | 'chainTaut' | 'shifted' | 'puzzleSolved';
+  export interface TutorialStep { id: string; prompt: string; signal: TutorialSignal; holdMs?: number }
+  export interface TutorialState { index: number; done: boolean; elapsedMs: number }
+  export function stepsFor(kind: 'duo-basics' | 'duo-advanced'): TutorialStep[]
+  export function advance(state: TutorialState, signal: TutorialSignal, dtMs: number, steps: TutorialStep[]): TutorialState
+  ```
+  Rules: steps fire **in order**, each waits for its signal (a later signal never skips an earlier step), ignore signals while `done`. `holdMs` lets "hold still while taut" complete after a duration. Deterministic, no timers inside the module.
+- Level JSON flag: `"tutorial": "duo-basics"` (extend `LevelDef` + level validation only if the validator already checks unknown flags; otherwise validate the string union in the loader).
+- `GameScene` feeds signals (position delta, jump count, chain taut, `phase:toggled`, `puzzle:solved`) and shows one short ORACLE-style toast (≤ 12 words). No modal, no physics pause, no new scene.
+- `Esc` during the tutorial closes it; the choice persists as `tutorial: 'off'` in save **v4** (or a small `localStorage` flag if v4 is not done yet). `ModeSelect` gets a tiny "Tutorial: ON/OFF" toggle with `T`.
+- Never teach in Solo. Never appear twice for the same `kind` after completion.
+
+**Done when:** a fresh save in Duo sees the ordered prompts in 3-1, can skip at any point, reloads without seeing them again, and a returning save never sees them. Unit tests: order is enforced, duplicate signal is a no-op, `holdMs` works, `done` ignores input.
+
+## 22. Task D12 — Echo Protocol (best-run ghost) (P1)
+
+**Goal:** after a completed duo level, replay the **team's best run** as translucent ghosts so players can learn the route. Purely local; no upload, no AI.
+
+- Save **v4**: add `ghosts: Record<string, GhostRun>` keyed by `${levelId}:${difficulty}`. `GhostRun` = `{ seed: number; durationMs: number; frames: GhostFrame[] }`, `GhostFrame` = `{ t: number; p1x: number; p1y: number; p2x: number; p2y: number }` (tile units, rounded to 2 decimals). Hard caps: 20 Hz sampling, 3 min max, **40 KB** JSON per run, max 12 runs (drop the oldest by `savedAt`). Keep v1–v3 migration and old bests.
+- Pure module `src/systems/GhostRecorder.ts`:
+  ```ts
+  export function sample(recorder: GhostRecorder, nowMs: number, a: Point, b: Point): GhostRecorder
+  export function finish(recorder: GhostRecorder): GhostRun | null
+  export function ghostAt(run: GhostRun, tMs: number): GhostFrame | null   // linear interpolation
+  export function encode(run: GhostRun): string
+  export function decode(raw: string): GhostRun | null                      // size + shape guards
+  ```
+  Rules: sampling is time-based (not frame-based), never twice within 50 ms, stops at the cap, `ghostAt` clamps at both ends and returns `null` for an empty run. `decode` rejects NaN, wrong version/length, > 40 KB.
+- `GameScene`: record only while alive and while `mode === 'duo'`; on `level:complete` keep the run only if it is faster than the stored one. Render ghosts as two alpha-0.35 tinted sprites (existing textures) when `V` is on; no bodies, no colliders, depth below the player. Ghosts pause with pause and never collide.
+- HUD: small "ECHO" badge when a ghost is playing. Pause menu: "Ghost: ON/OFF".
+
+**Done when:** finish 3-1 in Duo, restart it, press `V` → two ghosts follow the recorded path; decode of a truncated/corrupt payload returns `null`; save survives reload. Unit tests: sampling cadence/cap, interpolation midpoint/clamps, encode→decode round-trip, corrupt rejection, v3→v4 migration.
+
+## 23. Task D13 — The Recursion (endless duo gauntlet) (P1)
+
+**Goal:** a repeatable, seeded endless mode for two players, reachable from Level Select with `E`, with a local depth record. It reuses every mechanic already built; it adds no art.
+
+- Pure generator `src/levels/recursion.ts` (no Phaser, no `levelGen` network calls):
+  ```ts
+  export interface RoomPlan { index: number; kind: 'traverse' | 'gate' | 'cannon' | 'boss'; widthTiles: number; seed: number; modifiers: string[] }
+  export function roomAt(depth: number, seed: number): RoomPlan
+  export function nextDepth(state: { depth: number; lives: number }, result: 'clear' | 'wipe'): { depth: number; lives: number; over: boolean }
+  export function scoreFor(depth: number, shards: number, timeMs: number): number
+  ```
+  Rules: `roomAt` is deterministic; kinds cycle with a guaranteed `traverse` first and a `boss` every 3rd room after depth 2; width ramps 14→22 tiles and caps; modifiers are a fixed list unlocked by depth (`saw`, `narrow`, `lowGravityChain` is **not** allowed — do not change physics constants at runtime; use layout-only modifiers). Never emit a required gap > 4 tiles or a chain distance > 8 tiles (assert in tests over depths 1–30).
+- Runtime converts a `RoomPlan` into a `LevelDef` with the existing `proceduralLevel` helpers or a small local builder, registers it under id `recursion-<depth>`, and starts it. Checkpoint at the room entrance; death between rooms keeps the depth but costs a life; 0 lives = run over.
+- Scoring: `100 * depth + 25 * shards + max(0, 30_000 - timeMs) / 100` floored. Record best depth/score in save; Level Select shows "RECURSION · best depth N".
+- Solo must not see `E`; if `mode === 'solo'`, show a toast and do nothing.
+
+**Done when:** `E` starts room 1 in Duo, clearing it advances to room 2 with a different seed, dying at 0 lives ends the run and records the depth, and reloading keeps the record. Unit tests: determinism, kind cycle, monotonic width + cap, reachability invariants for 30 rooms, scoring monotonic and integer, `nextDepth` transitions.
+
+## 24. Task D14 — Input Remap & Access (P1)
+
+**Goal:** let a team fix keyboard ghosting and play comfortably, without touching solo defaults.
+
+- Pure module `src/systems/Keymap.ts`:
+  ```ts
+  export type Action = 'left' | 'right' | 'jump' | 'shift' | 'down' | 'interact';
+  export interface Keymap { p1: Record<Action, string>; p2: Record<Action, string> }   // KeyboardEvent.code
+  export function defaultKeymap(mode: 'solo' | 'duo'): Keymap
+  export function bind(map: Keymap, player: 'p1' | 'p2', action: Action, code: string): { map: Keymap; conflict: string | null }
+  export function conflicts(map: Keymap): string[]        // human-readable, deterministic order
+  export function resolve(map: Keymap, mode: 'solo' | 'duo'): Keymap  // drops forbidden codes per mode
+  ```
+  Rules: in Duo, P1 may not use `KeyW/KeyA/KeyS/KeyD` and P2 may not use arrows; Shift/Cipher and interact must not collide with jump or movement of the same player; `bind` returns a **new** map (immutable) and a conflict string instead of throwing. In Solo, the old merged bindings are the default and remapping is not offered.
+- `InputManager` reads the active keymap (set once on scene create, not per frame). Keep the current API (`left`, `right`, `down`, `jumpHeld`, `consumeJump`, `consumeShift`) so `Player` does not change. Never `preventDefault()`.
+- Settings overlay `src/scenes/SettingsScene.ts` (launched from Pause and Mode Select with `S`): list P1/P2 actions, click or `Enter` to rebind, next key captured, conflicts shown in red and rejected, `Esc` cancels, "Restore defaults" button. Keyboard-only reachable. Persist in save v4 (or a dedicated `decodify.keymap.v1` if v4 is not done).
+- Accessibility toggles in the same overlay: `Reduce motion` (no chain sag/wobble, shorter shake, no hitstop), `High contrast` (chain solid + thicker outline, hazards get a bright border), `Chain pattern` (dashed links when tension > 70% so colour is not the only signal). All read by `ChainOverlay`/`GameScene`; reduced motion must default to the OS `prefers-reduced-motion`.
+- Touch/Solo controls keep working; Duo stays keyboard-only.
+
+**Done when:** rebinding P2 jump to `KeyI` works immediately in Duo, a conflicting bind is refused with a readable message, defaults restore, settings survive reload, and the reduce-motion chain has no sag animation. Unit tests: immutability, forbidden codes per mode, duplicate detection, resolve keeps defaults valid, round-trip persistence helper.
+
+## 25. Task D15 — Corrupter Trials (boss rush) (P2)
+
+**Goal:** an end-game challenge for teams that finished 3-4: three bosses in a row with a power-up draft between fights and one shared life pool.
+
+- Pure module `src/systems/BossRush.ts`:
+  ```ts
+  export interface RushState { index: number; hp: number; lives: number; draft: PowerId[]; over: boolean; won: boolean }
+  export function startRush(seed: number): RushState
+  export function afterFight(state: RushState, won: boolean, seed: number): RushState
+  export function draftOffers(seed: number, index: number): [PowerId, PowerId, PowerId]
+  export function choosePower(state: RushState, power: PowerId): RushState
+  export function rushScore(state: RushState, timeMs: number): number
+  ```
+  Rules: `draftOffers` is deterministic, three **distinct** powers, never repeats a power already held if alternatives exist; `afterFight` decrements lives only on a loss and ends at 0; winning all 3 sets `won`; scoring rewards remaining lives and time, integer only.
+- Reuse `Boss` with variants `frost → firewall → core` (hp tuned in `duo.ts`, do **not** edit Part I boss values). Between fights: 3s safe room with the draft overlay (keyboard `1–3`), then the next arena. One shared life; no checkpoints inside the rush (a wipe restarts the rush from fight 1, no meta progress lost).
+- Unlock: only when save has a completed run of `3-4` (add a boolean/derived check; do not unlock by `U`). Level Select shows a locked card with the requirement. Result screen shows a `RUSH` rank using the existing `Rank` helper (add cases only).
+- No new textures: reuse boss/arena art; the draft cards are rectangles + text.
+
+**Done when:** the card is locked before 3-4, starts after it, three fights advance with drafts, a wipe ends the run, a win records the best score, and Solo cannot start it. Unit tests: deterministic offers/distinctness, life loss, win path, score monotonic, no repeat picks when avoidable.
+
+## 26. Task D16 — Performance, save v4 consolidation, final audit (P0)
+
+**Goal:** make Part I + Part II measurably solid and leave a truthful submission.
+
+- **Save v4 consolidation:** one `version: 4` schema carrying `mode`, `difficulty`, `ghosts`, `tutorial`, `keymap`, `recursionBest`, `rushBest`. `migrate()` accepts 1/2/3/4 with per-field validation; one test per source version and one corrupt-field test. Never lose `unlocked`/`best`.
+- **Pooling:** the chain overlay creates its link nodes once and only mutates `transform`/classes; the ghost renderer reuses two sprites; the cannon preview reuses one `Graphics` and clears it instead of recreating. Add a unit-testable pure helper where it helps (e.g. `linkTransforms(count, a, b, sag)`), but no DOM in unit tests.
+- **Leak audit:** enter/leave a Duo level 5× (including `R`, pause, mode switch) and assert exactly one `#chain-layer`, one keydown listener, no `setInterval`, no growing `scene.children`. Use the Playwright `window.__DECODIFY__` hook; keep it read-only.
+- **Repo audit:** no `console.log`, no `any`, no `@ts-ignore`, no API keys, no new deps (`git diff package.json`); `npm run validate` (all levels incl. World 3), `typecheck`, `test`, `build`, `test:e2e` (Chrome channel fallback allowed).
+- **Docs:** README Duo + Part II sections, honest test counts, controls tables for remap defaults, "offline, no keys"; `progress.md` D1–D16 rows, Known Issues, Decisions (chain DOM overlay, ghost caps, no runtime physics modifiers); `deploy.md` re-checked.
+- **Final report:** run the section 16 Duo DoD **and** this Part II bar item by item, PASS/FAIL with evidence (command + result). Fix FAILs one at a time.
+
+**Done when:** every gate is green, the audit has no findings, and the docs match the code (test counts included). No new gameplay in this task.
+
+## 27. Part II build order + cut list
+
+1. D11 Training Protocol (after 3-1)
+2. D12 Echo Protocol (after D2/D3)
+3. D13 The Recursion (after gates/cannon/boss)
+4. D14 Input Remap & Access
+5. D15 Corrupter Trials
+6. D16 Final audit
+
+**Cut top first:** D15 → ghost interpolation (snap to keyframes) → Recursion modifiers → remap UI (keep reduce-motion + high contrast) → tutorial hold steps. **Never cut:** D16 audit, save migrations, teardown/leak checks, the truthfulness of docs.
+
+## 28. Part II Definition of Done (per task)
+
+- [ ] Baseline was green before starting; the gate is green after.
+- [ ] Pure logic lives in a Phaser-free file; tests cover the listed edge cases.
+- [ ] Solo, pause, `R`, Level Select, `U` and the Part I E2E still pass.
+- [ ] Keyboard-only path works; no `preventDefault()` added.
+- [ ] Offline, no keys, no new npm packages.
+- [ ] No per-frame allocations in the new hot path; teardown removes everything.
+- [ ] `progress.md` entry written before claiming `done`; commit made.
+

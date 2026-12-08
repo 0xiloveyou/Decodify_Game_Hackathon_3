@@ -7,6 +7,7 @@ import { createBackground } from '@/core/background';
 import { WORLDS, registerLevel, type World } from '@/levels/worlds';
 import { save } from '@/systems/SaveManager';
 import { gameState } from '@/systems/GameState';
+import { gameMode } from '@/systems/GameMode';
 import type { LevelDef } from '@/types';
 
 interface Card {
@@ -39,6 +40,7 @@ export class LevelSelectScene extends Phaser.Scene {
   private dailyLevel: LevelDef = proceduralLevel(dailySeed());
   private dailySource: 'ai' | 'procedural' = 'procedural';
   private dailyLabel!: Phaser.GameObjects.Text;
+  private modeLabel!: Phaser.GameObjects.Text;
 
   constructor() {
     super(SCENES.LEVEL_SELECT);
@@ -68,6 +70,15 @@ export class LevelSelectScene extends Phaser.Scene {
       )
       .setOrigin(0.5);
 
+    this.modeLabel = this.add
+      .text(16, 20, `MODE: ${gameMode.label}`, {
+        fontFamily: GAME.MONO,
+        fontSize: '13px',
+        fontStyle: 'bold',
+        color: gameMode.isDuo ? '#ffd166' : '#bffbea',
+      })
+      .setOrigin(0, 0.5);
+
     this.worldTitle = this.add
       .text(GAME.WIDTH / 2, 126, '', {
         fontFamily: GAME.FONT,
@@ -80,7 +91,7 @@ export class LevelSelectScene extends Phaser.Scene {
       .text(
         GAME.WIDTH / 2,
         GAME.HEIGHT - 30,
-        '← →  level   ↑ ↓  world   ENTER  play   G  daily   1-4  quick play   U  unlock all   ESC  back',
+        '← →  level   ↑ ↓  world   ENTER  play   TAB  mode   G  daily   1-4  quick play   U  unlock all   ESC  title',
         { fontFamily: GAME.MONO, fontSize: '12px', color: '#dbe7ff' },
       )
       .setOrigin(0.5);
@@ -102,6 +113,12 @@ export class LevelSelectScene extends Phaser.Scene {
     });
     this.input.keyboard?.on('keydown-ESC', () => this.scene.start(SCENES.TITLE));
     this.input.keyboard?.on('keydown', (event: KeyboardEvent) => {
+      if (event.code === 'Tab') {
+        // Keep focus on the canvas; Tab is the mode-switch shortcut here.
+        event.preventDefault();
+        this.scene.start(SCENES.MODE_SELECT);
+        return;
+      }
       const match = /^Digit([1-9])$/.exec(event.code);
       if (!match) return;
       const index = Number(match[1]) - 1;

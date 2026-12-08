@@ -11,6 +11,12 @@ export type TileKind = 'solid' | 'oneway' | 'spike' | 'spring' | 'phaseA' | 'pha
 /** Reality phase for the Cipher Shift mechanic. */
 export type GamePhase = 'encrypted' | 'decoded';
 
+/** Solo keeps the original run; Duo chains two decoders together. */
+export type GameMode = 'solo' | 'duo';
+
+/** Duo difficulty: gates the math puzzles, cannon previews and timers. */
+export type Difficulty = 'easy' | 'normal' | 'hard';
+
 /** A point in **tile** units (fractional values are allowed). */
 export interface TilePoint {
   x: number;

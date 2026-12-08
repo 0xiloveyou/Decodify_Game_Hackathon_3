@@ -11,6 +11,9 @@ export default defineConfig({
   testDir: 'tests/e2e',
   timeout: 45_000,
   fullyParallel: false,
+  // These specs share one preview server and use short real-time waits; a
+  // single worker keeps them deterministic on small hackathon laptops.
+  workers: 1,
   use: {
     baseURL: 'http://localhost:4317',
     trace: 'retain-on-failure',

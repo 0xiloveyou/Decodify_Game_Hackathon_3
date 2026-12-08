@@ -27,6 +27,8 @@ async function bootToSelect(page: Page): Promise<void> {
   await page.waitForFunction(() => Boolean((window as GameWindow).__DECODIFY__?.isBooted));
   await page.waitForTimeout(600);
   await page.keyboard.press('Enter');
+  await page.waitForTimeout(300);
+  await page.keyboard.press('Enter');
   await page.waitForTimeout(400);
 }
 

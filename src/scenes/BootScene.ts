@@ -178,7 +178,7 @@ export class TitleScene extends Phaser.Scene {
   }
 
   private play(): void {
-    this.scene.start(SCENES.LEVEL_SELECT);
+    this.scene.start(SCENES.MODE_SELECT);
   }
 
   private resetProgress(): void {

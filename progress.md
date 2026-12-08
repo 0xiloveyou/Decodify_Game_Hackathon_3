@@ -2,10 +2,10 @@
 
 ## Current Status
 - Hackathon clock: T+3:40 · Feature freeze at T+4:15
-- Phase: Feature-complete, verification + docs
-- Last verification: validate PASS (6 levels) · typecheck PASS · unit tests PASS (55) · build PASS · **Playwright E2E PASS (4 tests, real Chrome)** — scripts run via Bun because `node`/`npm` are not on PATH
-- Next task: record the 2–5 min video, deploy, and run `npm.cmd run check` + `npm.cmd run test:e2e` on a Node machine for the final gate
-- Blockers: no git repo (no commits possible), no `node`/`npm` on PATH (so `npm run check` cannot run here), no Playwright-installed Chromium (E2E was run against the installed Chrome channel)
+- Phase: Duo Mode build — D1 complete, D2 next
+- Last verification: validate PASS (6 levels) · typecheck PASS · unit tests PASS (63) · build PASS · `npm run check` PASS · **Playwright E2E PASS (5 tests, real Chromium)**
+- Next task: **D2 — second player + input split + camera + shared goal** (newContent.md §6); then D3 chain → D4 shared fate → 3-1
+- Blockers: none for coding. Live AI gateway path still unverified (offline path covered) — not required for Duo.
 
 ## Requirement Tracker
 | R1 Name | R2 Playable | R3 Levels | R4 Mechanic | R5 Polish | R6 README | R7 Check+Video | AI |
@@ -28,6 +28,13 @@
 | P1 | Result rank screen + run stats | done | #006 |
 | P1 | Save v2 best time/shards | done | #006 |
 | P1 | Pause restart checkpoint/start, mute | done | #006 |
+| P0 | D1 Mode Select + save v3 | done | #011 |
+| P0 | D2 Second player + input split + camera + shared goal | todo | — |
+| P0 | D3 Chain physics + HTML/CSS overlay | todo | — |
+| P0 | D4 Shared fate | todo | — |
+| P0 | D5 Math puzzle gate (`gate.math`) | todo | — |
+| P1 | D6 Cannon sections | todo | — |
+| P1 | D7 Boss fights + power-ups | todo | — |
 
 ## Known Issues
 - [x] B1 Level Select overflow — rebuilt with world tabs + grid — fixed #006
@@ -44,7 +51,9 @@
 - [x] B11 Level Select arrow keys dead — InputManager `preventDefault()` made Phaser ignore the events — removed (page is `overflow: hidden`) — fixed #010
 - [x] Offline AI probe logged a 502 console error — probing is now opt-in via `VITE_AI_*`; default build makes no request — fixed #010
 - [ ] Daily Cipher "AI online" path is untested against a live gateway here (offline procedural path is covered by tests) — medium
-- [ ] `npm run check` / Playwright-installed-Chromium run not possible here (no npm, no downloaded browsers) — run on a Node machine — medium
+- [x] `npm run check` / Playwright-installed-Chromium run — resolved: npm + Chromium are available, `npm run check` PASS and E2E 5/5 PASS
+- [x] E2E was load-flaky with 2 workers — `playwright.config.ts` now pins `workers: 1`; 5/5 stable, fixed #011
+- [ ] Duo gameplay is scaffolded (mode select only) until D2–D8 land — expected, tracked above
 
 ## Decisions
 - T+0:00 — Theme "The Frozen Cipher" (midnight navy / ice blue / cipher green) — cohesive decoding identity per requirement §8.
@@ -54,6 +63,10 @@
 - T+0:20 — World 1 retheme limited to names/theme + ORACLE intro to preserve the tested starter layouts; World 2 is new content.
 - T+1:30 — Daily Cipher always prepares a procedural level immediately, then upgrades to the AI layout in the background; no spinner ever blocks play.
 - T+2:40 — Firewall/PacketDrone/ice-slide/assist mode were cut in favour of the required core + polish + AI track (requirement §13 cut list).
+- T+4:00 — D1: Mode Select sits between Title and Level Select; the last mode/difficulty is persisted in save v3. Existing E2E helpers now press Enter twice (Title → Mode Select → Solo → Level Select) instead of changing solo gameplay.
+- T+4:00 — `Tab` (mode switch) calls `preventDefault()` only inside Level Select/Mode Select so focus cannot leave the canvas; `InputManager` still never suppresses keys (B11 stays fixed).
+- T+4:00 — Found and fixed a real Phaser scene-reuse bug: `ModeSelectScene` arrays must be reset in `create()`, otherwise returning via `Tab` mutated destroyed rectangles and crashed the scene.
+- T+4:00 — `playwright.config.ts` pins `workers: 1`: the real-time-heavy specs were flaky under two workers on this laptop.
 
 ## Asset Credits
 - Procedural art/audio — our team — original (canvas textures in `src/core/textures.ts`, WebAudio in `src/systems/Sfx.ts`)
@@ -141,3 +154,21 @@
 - **Verified:** Playwright E2E **4/4 passed** (smoke ×2 + world2/daily ×2), zero console errors; validate ✅ typecheck ✅ unit 49 ✅ build ✅
 - **Commit:** none (no git repository)
 - **Notes:** Live gateway path still unverified; offline behaviour fully exercised.
+
+### [#011] D1 — Mode Select + save v3
+- **Type:** feature · **Priority:** P0 · **Req/Score:** Duo Mode D1 (newContent.md §5)
+- **What:** Title → **Mode Select** (SOLO / DUO, then Easy/Normal/Hard for Duo) → Level Select. Choice persists in save **v3** (`mode`, `difficulty`; v1/v2 migrate with defaults). Level Select header shows `MODE: SOLO` / `MODE: DUO · HARD`; `Tab` returns to Mode Select. Keyboard (`1/2/3`, arrows, `Enter`, `Tab`, `Esc`), mouse and coarse-pointer note. The flow found and fixed a Phaser scene-reuse crash when re-entering Mode Select.
+- **Files:** `src/types.ts`, `src/config/game.ts`, `src/systems/SaveManager.ts`, `src/systems/GameMode.ts` (new), `src/scenes/ModeSelectScene.ts` (new), `src/scenes/BootScene.ts`, `src/scenes/LevelSelectScene.ts`, `src/main.ts`, `playwright.config.ts`, `tests/unit/saveManager.test.ts`, `tests/unit/gameMode.test.ts` (new), `tests/e2e/smoke.spec.ts`, `tests/e2e/world2.spec.ts`, `tests/e2e/modeSelect.spec.ts` (new), `README.md`, `progress.md`
+- **How to test:** `npm run dev` → Title `Enter` → Mode Select → `2` Duo → `→` Hard → `Enter` → Level Select header reads `MODE: DUO · HARD`. Reload and repeat: the choice is remembered. `Tab` returns to Mode Select. Solo still plays exactly as before.
+- **Verified:** validate ✅ (6 levels) · typecheck ✅ · unit **63/63** (10 files) · build ✅ · `npm run check` ✅ · Playwright **5/5** (mode select + 4 existing specs) ✅ · zero collected console errors
+- **Commit:** `Feat: D1 Mode Select + save v3`
+- **Notes / follow-ups:** Duo gameplay is still solo internally until **D2**; the label is intentionally honest about the mode that will drive the chain. Next: D2 second player + input split.
+
+### [#012] newContent.md v2 — Part II "Archive Trials"
+- **Type:** docs · **Priority:** P1 · **Req/Score:** planning quality
+- **What:** Added Part II (D11–D16) as additive specs: Training Protocol, Echo Protocol (ghost), The Recursion (endless duo), Input Remap & Access, Corrupter Trials, Performance/Final Audit. Added a continuation protocol (first not-done task whose deps are green), shared quality bar (determinism, reachability, no per-frame allocation, teardown, save safety), Part II build order + cut list, and per-task DoD. Updated the git/backup rule now that a repo exists.
+- **Files:** `newContent.md`
+- **How to test:** Read sections 19–28; each task states goal, pure API, acceptance tests and cut priority.
+- **Verified:** docs only; no code change. Part I D1 validated separately in #011.
+- **Commit:** `Docs: newContent v2 — Archive Trials (D11–D16)`
+- **Notes / follow-ups:** Build Part II only after its Part I prerequisite is green. Status lives in this file's Feature Tracker, never duplicated in the spec.

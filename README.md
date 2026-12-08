@@ -6,7 +6,7 @@ Decodify is a 2D Phaser 3 + TypeScript platformer made for **Decode December: On
 
 ## Judge Quickstart (60 seconds)
 
-- `npm install && npm run dev` → Enter → press **`U`** on Level Select to unlock everything.
+- `npm install && npm run dev` → Enter → Enter (Solo) → press **`U`** on Level Select to unlock everything.
 - Best showcase: **2-2 Bit-Flip Halls** (Cipher Shift under pressure) and **★ Daily Cipher**.
 - AI is optional and offline-safe: the HUD badge reads `◇ AI OFFLINE · local mode` by default. See [AI Features](#ai-features).
 
@@ -53,7 +53,8 @@ On the first night of December, the Great Archive froze and its data scrambled i
 | Show level hint | `H` |
 | Mute / unmute | `M` |
 | Tuning panel | `~` (backtick) |
-| Level Select | Arrows, `Enter`, `1-4`, `G` daily, `U` unlock all, `Esc` back |
+| Level Select | Arrows, `Enter`, `1-4`, `G` daily, `Tab` mode, `U` unlock all, `Esc` title |
+| Mode Select | `1` Solo / `2` Duo, arrows, `Enter` confirm, `Esc` title |
 | Touch | On-screen move / jump / shift controls |
 
 ### Polish
@@ -73,8 +74,8 @@ On the first night of December, the Great Archive froze and its data scrambled i
 ### Technical Notes
 
 - Phaser 3.90, TypeScript strict, Vite 8, Vitest. No runtime dependencies added.
-- Pure, tested logic: `PhaseSystem` (flip/cooldown/trap refusal), `Rank`, ORACLE sanitize/fallback, procedural generator, generated-level guard, save v1→v2 migration.
-- Tests: **55 unit tests across 9 files**, plus level validation for all 6 authored levels.
+- Pure, tested logic: `PhaseSystem` (flip/cooldown/trap refusal), `Rank`, ORACLE sanitize/fallback, procedural generator, generated-level guard, save v1→v3 migration.
+- Tests: **63 unit tests across 10 files**, plus level validation for all 6 authored levels.
 - Offline-first: no network request ever blocks gameplay or the boot flow.
 
 ### Asset Credits

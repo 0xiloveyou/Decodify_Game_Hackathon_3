@@ -76,4 +76,61 @@ describe('SaveManager', () => {
     expect(second.isUnlocked('1-2')).toBe(true);
     expect(second.isUnlocked('1-3')).toBe(true);
   });
+
+  it('migrates a v2 save to v3 without losing unlocks or bests', () => {
+    const storage = memoryStorage();
+    storage.setItem(
+      'decodify.save.v1',
+      JSON.stringify({
+        version: 2,
+        unlocked: ['1-1', '2-4'],
+        best: { '1-1': { coins: 7, score: 300, timeMs: 1234, shards: 3 } },
+      }),
+    );
+
+    const save = new SaveManager(storage);
+    expect(save.snapshot.version).toBe(3);
+    expect(save.isUnlocked('2-4')).toBe(true);
+    expect(save.bestFor('1-1')).toEqual({ coins: 7, score: 300, timeMs: 1234, shards: 3 });
+    expect(save.lastMode).toBe('solo');
+    expect(save.difficulty).toBe('normal');
+  });
+
+  it('persists the chosen mode and difficulty across instances', () => {
+    const storage = memoryStorage();
+    const first = new SaveManager(storage);
+    first.rememberMode('duo', 'hard');
+
+    const second = new SaveManager(storage);
+    expect(second.lastMode).toBe('duo');
+    expect(second.difficulty).toBe('hard');
+  });
+
+  it('rejects invalid mode and difficulty values from a v3 save', () => {
+    const storage = memoryStorage();
+    storage.setItem(
+      'decodify.save.v1',
+      JSON.stringify({
+        version: 3,
+        unlocked: ['1-1'],
+        best: {},
+        mode: 'triple',
+        difficulty: 'nightmare',
+      }),
+    );
+
+    const save = new SaveManager(storage);
+    expect(save.lastMode).toBe('solo');
+    expect(save.difficulty).toBe('normal');
+  });
+
+  it('resets the remembered mode with the rest of the save', () => {
+    const storage = memoryStorage();
+    const save = new SaveManager(storage);
+    save.rememberMode('duo', 'easy');
+    save.reset();
+
+    expect(save.lastMode).toBe('solo');
+    expect(save.difficulty).toBe('normal');
+  });
 });
