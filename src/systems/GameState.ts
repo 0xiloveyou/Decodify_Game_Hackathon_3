@@ -33,6 +33,8 @@ class GameState {
   levelStartedAt = 0;
   /** Last activated checkpoint, or null. */
   checkpoint: CheckpointState | null = null;
+  /** Saw gates solved during this level attempt; survives scene restarts. */
+  readonly solvedGates = new Set<string>();
 
   /** Totals to restore when an attempt fails (prevents death-loop farming). */
   private attemptCoins = 0;
@@ -58,6 +60,7 @@ class GameState {
       this.levelDeaths = 0;
       this.levelStartedAt = Date.now();
       this.checkpoint = null;
+      this.solvedGates.clear();
       this.shardsTotal = shardsTotal;
     } else if (shardsTotal > 0) {
       this.shardsTotal = shardsTotal;
@@ -121,6 +124,14 @@ class GameState {
     this.checkpoint = null;
   }
 
+  markGateSolved(gateId: string): void {
+    this.solvedGates.add(gateId);
+  }
+
+  isGateSolved(gateId: string): boolean {
+    return this.solvedGates.has(gateId);
+  }
+
   get elapsedMs(): number {
     return this.levelStartedAt > 0 ? Date.now() - this.levelStartedAt : 0;
   }
@@ -136,6 +147,7 @@ class GameState {
     this.levelDeaths = 0;
     this.levelStartedAt = 0;
     this.checkpoint = null;
+    this.solvedGates.clear();
   }
 }
 

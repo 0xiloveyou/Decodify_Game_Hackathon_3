@@ -27,6 +27,7 @@ On the first night of December, the Great Archive froze and its data scrambled i
 | 2-3 | Firewall Ascent | Vertical climb + timing | One-way ledges, pulsing firewalls, spikes, mid checkpoint, 5-shard gate |
 | 2-4 | Archive Core | Everything combined | Firewall + drone climax; unlocks World 3 |
 | 3-1 | Link Up | Chain basics | Duo only; safe start, staggered gaps, high anchor ledge, checkpoint, 3-shard gate |
+| 3-2 | Saw Lock | Math puzzle gates | Duo only; two deterministic saw-lock puzzles, checkpoint, spike break, secret shard |
 | ★ daily | Daily Cipher | Replayability | AI layout when online, seeded procedural otherwise |
 
 ### Original Mechanics & Entities
@@ -66,8 +67,9 @@ On the first night of December, the Great Archive froze and its data scrambled i
 - Camera follows the midpoint; the goal completes only when **both** players touch it (within 2 s). Coins, shards and score are shared. Touch controls are Solo-only.
 - **Chain:** a real HTML/CSS chain (18 reused link nodes, `pointer-events:none`) with a velocity-spring tether. Below 5 tiles it hangs slack with a Bézier sag; past 9 tiles it is taut and turns amber, then magenta near the 420 px snap limit (which kills the team). The chain is drawn above the canvas and re-created cleanly after `R`; reduced-motion removes the sag.
 - **Shared fate:** one three-life pool. Enemy contact, spikes/saws, fire/water, a pit fall or a chain snap kills **both** decoders with one hurt sound and shake, then respawns both at the checkpoint (BIT one safe tile over). A snap toasts `CHAIN SNAPPED`; a fall toasts `BOTH DECODERS FELL`. The anti-farm snapshot rolls back shared coins, score and shards.
-- **World 3 · The Chained Archive:** starts with **3-1 Link Up** — safe flat opening, three staggered gaps, a high anchor ledge for the third shard, checkpoint and a 3-shard gate. Solo players see a `DUO ONLY` prompt and can switch to Duo before entry; World 3 never starts with one decoder.
-- Math gates, cannons, bosses and levels 3-2–3-4 are the next build steps (see `newContent.md`).
+- **World 3: The Chained Archive:** 3-1 Link Up teaches the chain on a safe route. 3-2 Saw Lock adds two local math gates, a checkpoint, spike gap and secret shard. Solo players see a DUO ONLY prompt and can switch to Duo before entry; World 3 never starts with one decoder.
+- **Math gates:** press P1 `Enter` or P2 `E` near a saw wall. Easy has no timer, Normal has four choices and 30 seconds, Hard asks for a typed answer with 20 seconds. Wrong answers lock the wall briefly without killing the team; solved gates stay open after `R`.
+- Cannons, bosses and levels 3-3/3-4 are the next build steps (see `newContent.md`).
 
 ### Polish
 
@@ -86,8 +88,8 @@ On the first night of December, the Great Archive froze and its data scrambled i
 ### Technical Notes
 
 - Phaser 3.90, TypeScript strict, Vite 8, Vitest. No runtime dependencies added.
-- Pure, tested logic: `PhaseSystem` (flip/cooldown/trap refusal, now duo-aware), `ChainPhysics` (stretch/spring/damping/snap), `SharedFate` (priority-ordered team death causes), `Rank`, ORACLE sanitize/fallback, procedural generator, generated-level guard, save v1→v3 migration.
-- Tests: **80 unit tests across 12 files**, plus level validation for all 7 authored levels and 7 Playwright E2E specs (including World 3's Duo-only entry and 3-1 shard/gate/goal path).
+- Pure, tested logic: `PhaseSystem` (flip/cooldown/trap refusal, now duo-aware), `ChainPhysics` (stretch/spring/damping/snap), `SharedFate` (priority-ordered team death causes), deterministic `MathPuzzle`, `Rank`, ORACLE sanitize/fallback, procedural generator, generated-level guard, save v1→v3 migration.
+- Tests: **89 unit tests across 13 files**, plus level validation for all 8 authored levels and 8 Playwright E2E specs (including World 3's Duo-only entry and 3-1 shard/gate/goal path and 3-2 math-gate solve/restart path).
 - Offline-first: no network request ever blocks gameplay or the boot flow.
 
 ### Asset Credits

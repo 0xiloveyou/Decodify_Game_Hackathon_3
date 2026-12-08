@@ -37,6 +37,8 @@ export const TEX = {
   crawler: 'glitch-crawler',
   drone: 'packet-drone',
   firewall: 'firewall',
+  sawWall: 'saw-wall',
+  sawBlade: 'saw-blade',
 } as const;
 
 /** The hero sheet is 8 frames of 32×32, laid out left to right. */
@@ -658,6 +660,56 @@ function drawFirewall(ctx: Ctx): void {
   ctx.fillRect(11, 0, 2, 96);
 }
 
+function drawSawWall(ctx: Ctx): void {
+  // A four-tile modular panel; the entity scales it to `height * 32`.
+  ctx.clearRect(0, 0, 32, 128);
+  ctx.fillStyle = '#0e1b2a';
+  ctx.fillRect(0, 0, 32, 128);
+  ctx.strokeStyle = '#8fd3ff';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(1, 1, 30, 126);
+  for (let i = 0; i < 4; i++) {
+    const y = i * 32;
+    ctx.fillStyle = i % 2 === 0 ? '#14283c' : '#101f31';
+    ctx.fillRect(4, y + 4, 24, 24);
+    ctx.fillStyle = 'rgba(255, 209, 102, 0.16)';
+    for (let d = 0; d < 3; d++) {
+      ctx.fillRect(6 + d * 8, y + 6, 4, 3);
+    }
+    ctx.strokeStyle = 'rgba(143, 211, 255, 0.35)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(6.5, y + 9.5, 19, 19);
+  }
+  ctx.fillStyle = '#ff4fd8';
+  ctx.fillRect(14, 0, 4, 128);
+}
+
+function drawSawBlade(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 32, 32);
+  ctx.beginPath();
+  for (let i = 0; i < 16; i++) {
+    const angle = (Math.PI * 2 * i) / 16;
+    const radius = i % 2 === 0 ? 14 : 10.5;
+    const x = 16 + Math.cos(angle) * radius;
+    const y = 16 + Math.sin(angle) * radius;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.fillStyle = '#c9d1d9';
+  ctx.fill();
+  ctx.strokeStyle = '#3d4450';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  circle(ctx, 16, 16, 5.5);
+  ctx.fillStyle = '#8fd3ff';
+  ctx.fill();
+  circle(ctx, 16, 16, 2.5);
+  ctx.fillStyle = '#0b1426';
+  ctx.fill();
+}
+
 /* ------------------------------------------------------------------- entry */
 
 export function createGameTextures(scene: Phaser.Scene): void {
@@ -674,6 +726,8 @@ export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.crawler, 64, 32, drawCrawler);
   makeCanvas(scene, TEX.drone, 32, 32, drawDrone);
   makeCanvas(scene, TEX.firewall, 24, 96, drawFirewall);
+  makeCanvas(scene, TEX.sawWall, 32, 128, drawSawWall);
+  makeCanvas(scene, TEX.sawBlade, 32, 32, drawSawBlade);
   makeCanvas(scene, TEX.spike, 32, 32, drawSpike);
   makeCanvas(scene, TEX.spring, 32, 32, drawSpring);
   makeCanvas(scene, TEX.platform, 96, 24, drawPlatform);

@@ -37,6 +37,7 @@ export const SCENES = {
   MODE_SELECT: 'ModeSelect',
   STORY: 'Story',
   LEVEL_SELECT: 'LevelSelect',
+  MATH_PUZZLE: 'MathPuzzle',
   GAME: 'Game',
   HUD: 'Hud',
   PAUSE: 'Pause',

@@ -5,7 +5,7 @@ Everything about building and hosting lives here.
 ## Prerequisites
 - Node **>= 22.12.0** (`node -v`), npm.
 - On Windows PowerShell use `npm.cmd run <script>` if script execution policy blocks `npm`.
-- This workspace currently has no `node`/`npm` on PATH; Bun 1.4.4 is available and runs the same package scripts (`bun run <script>`). Production hosting should still use Node 22.
+- Node and npm are available in this workspace; Bun 1.4.4 is also available for package scripts. Production hosting should use Node 22.
 
 ## Local dev
 ```bash
@@ -25,11 +25,8 @@ npm run preview      # serve dist/ locally
 2. One full playthrough of the **preview** build (not just dev): death, `R`, pause, level complete, phase shift.
 
 ## Verification status (this workspace)
-- `validate` PASS (6 levels) · `typecheck` PASS · unit tests PASS (55) · `build` PASS.
-- Playwright E2E **4/4 PASS** against the production preview using the installed Chrome channel
-  (`smoke.spec.ts` ×2 + `world2.spec.ts` ×2). Zero console errors.
-- `npm run check` and `npm run test:e2e` with Playwright-installed Chromium were **not** runnable here
-  because `node`/`npm` and Playwright browsers are absent; run both on a Node 22 machine before submitting.
+- `validate` PASS (8 levels) | `typecheck` PASS | unit tests PASS (89) | `build` PASS.
+- `npm run check` PASS. The 7 existing Playwright E2E tests and the focused D5 solve/restart test each pass against the production preview using the installed Chrome channel. Zero collected browser console errors.
 
 ## Hosting (`vite.config.ts` already sets `base: './'`)
 - **Vercel (recommended):** import repo → framework *Vite* → build `npm run build` → output `dist` → Node 22.

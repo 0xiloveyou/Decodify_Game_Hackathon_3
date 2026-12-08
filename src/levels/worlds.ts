@@ -5,6 +5,7 @@ import level22 from './world2/2-2.json';
 import level23 from './world2/2-3.json';
 import level24 from './world2/2-4.json';
 import level31 from './world3/3-1.json';
+import level32 from './world3/3-2.json';
 import type { LevelDef } from '@/types';
 
 /**
@@ -47,7 +48,7 @@ export const WORLDS: World[] = [
   {
     id: 3,
     name: 'The Chained Archive',
-    levels: [level31 as unknown as LevelDef],
+    levels: [level31 as unknown as LevelDef, level32 as unknown as LevelDef],
   },
 ];
 

@@ -2,9 +2,9 @@
 
 ## Current Status
 - Hackathon clock: T+4:40 · Duo Mode build in progress
-- Phase: Duo Mode build — D1–D4 + D8/3-1 complete, D5 next
-- Last verification: validate PASS (7 levels) · typecheck PASS · unit tests PASS (80 / 12 files) · build PASS · `npm run check` PASS · **Playwright E2E PASS (7 tests, real Chromium)**
-- Next task: **D5 — Math Puzzle Gate + level 3-2 Saw Lock** (newContent.md §9)
+- Phase: Duo Mode build - D1-D5 + D8/3-1/3-2 P0 complete
+- Last verification: validate PASS (8 levels) | typecheck PASS | unit tests PASS (89 / 13 files) | build PASS | `npm run check` PASS | Playwright E2E PASS (7 existing + 1 D5 test, real Chromium)
+- Next task: D6 - Cannon sections + level 3-3 (newContent.md section 10)
 - Blockers: none for coding. Live AI gateway path still unverified (offline path covered) — not required for Duo.
 
 ## Requirement Tracker
@@ -33,7 +33,7 @@
 | P0 | D3 Chain physics + HTML/CSS overlay | done | #014 |
 | P0 | D4 Shared fate | done | #015 |
 | P0 | D8 World 3 · 3-1 Link Up (Duo proof) | done | #016 |
-| P0 | D5 Math puzzle gate (`gate.math`) + 3-2 | todo | — |
+| P0 | D5 Math puzzle gate (`gate.math`) + 3-2 | done | #017 |
 | P1 | D6 Cannon sections | todo | — |
 | P1 | D7 Boss fights + power-ups | todo | — |
 
@@ -215,3 +215,12 @@
 - **Verified:** validate ✅ (7 levels, 0 warnings) · typecheck ✅ · unit **80/80** (12 files) · build ✅ · `npm run check` ✅ · Playwright **7/7** ✅ (new World 3 Solo-prompt + 3-1 shard/gate/goal path; World 2 completion updated) · zero collected console errors
 - **Commit:** `Feat: D8 World 3-1 Link Up`
 - **Notes / follow-ups:** 3-2 Saw Lock adds `gate.math` (D5), then cannon 3-3, bosses 3-4. The anchor ledge is intentionally optional to the route but required for the third shard, so one decoder can hold the low ground while the other climbs.
+
+### [#017] D5 - Math Puzzle Gate + 3-2 Saw Lock
+- **Type:** feature / level | **Priority:** P0 | **Req/Score:** Duo Mode D5 + World 3 (newContent.md sections 9 and 12)
+- **What:** Added deterministic, difficulty-scaled local math puzzles and registered `gate.math`. The saw-lock is a solid lethal barrier while closed, shows a contextual Enter/E prompt, opens a keyboard-first overlay with four choices or typed Hard answers, enforces Normal/Hard timers, applies a nonlethal 2/3 second failure lockout, and saves solved gate ids through scene restarts. Authored 3-2 Saw Lock with two gates (addition then mixed), a checkpoint, a three-tile spike break and a high secret shard platform.
+- **Files:** `src/systems/MathPuzzle.ts`, `src/entities/MathGate.ts`, `src/scenes/MathPuzzleScene.ts`, `src/scenes/GameScene.ts`, `src/systems/GameState.ts`, `src/systems/InputManager.ts`, `src/core/textures.ts`, `src/content/index.ts`, `src/main.ts`, `src/config/game.ts`, `src/types.ts`, `src/levels/world3/3-2.json`, `src/levels/worlds.ts`, `tests/unit/mathPuzzle.test.ts`, `tests/e2e/mathGate.spec.ts`, `README.md`, `deploy.md`, `progress.md`
+- **How to test:** Mode Select -> Duo -> Level Select -> `U` -> World 3 -> choose 3-2. Stand within two tiles of a saw wall and press P1 `Enter` or P2 `E`. Use `1-4` for Easy/Normal; Hard accepts digits + `Enter`. Restart with `R` after solving; the gate stays open.
+- **Verified:** `npm run validate` PASS (8 levels, 0 warnings); `npm run typecheck` PASS; `npm run test` PASS (89/89, 13 files); `npm run build` PASS; `npm run check` PASS; Playwright existing 7/7 plus focused D5 solve/restart 1/1 PASS. The D5 browser path had no console errors. Build retains the Vite >500 KB chunk-size advisory.
+- **Commit:** pending green-state commit
+- **Notes / follow-ups:** D6 Cannon + 3-3 is next; boss/power-up content remains D7.

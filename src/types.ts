@@ -91,6 +91,9 @@ export interface GameEvents {
   'shards:changed': { shards: number; total: number };
   'phase:toggled': { phase: GamePhase };
   'checkpoint:saved': { levelId: string; x: number; y: number };
+  'puzzle:solved': { gateId: string };
+  'puzzle:failed': { gateId: string; lockoutMs: number };
+  'puzzle:closed': { gateId: string };
   'ai:status': { online: boolean };
   toast: { text: string };
   'tuning:changed': { key: string; value: number };

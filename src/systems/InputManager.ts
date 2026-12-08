@@ -22,6 +22,8 @@ export interface ControlSource {
   readonly jumpHeld: boolean;
   consumeJump(): boolean;
   consumeShift(): boolean;
+  /** One-shot interact: P1 Enter, P2 E. */
+  consumeInteract(): boolean;
 }
 
 const LEGACY_LEFT = ['ArrowLeft', 'KeyA'];
@@ -35,6 +37,7 @@ const P1_DOWN = ['ArrowDown'];
 const P1_UP = ['ArrowUp'];
 const P1_JUMP = ['ArrowUp'];
 const P1_SHIFT = ['Slash', 'Enter'];
+const P1_INTERACT = ['Enter'];
 
 const P2_LEFT = ['KeyA'];
 const P2_RIGHT = ['KeyD'];
@@ -42,6 +45,7 @@ const P2_DOWN = ['KeyS'];
 const P2_UP = ['KeyW'];
 const P2_JUMP = ['KeyW'];
 const P2_SHIFT = ['KeyQ'];
+const P2_INTERACT = ['KeyE'];
 
 const setOf = (keys: readonly string[]): ReadonlySet<string> => new Set(keys);
 const LEGACY_JUMP_SET = setOf(LEGACY_JUMP);
@@ -49,6 +53,8 @@ const P1_JUMP_SET = setOf(P1_JUMP);
 const P2_JUMP_SET = setOf(P2_JUMP);
 const P1_SHIFT_SET = setOf(P1_SHIFT);
 const P2_SHIFT_SET = setOf(P2_SHIFT);
+const P1_INTERACT_SET = setOf(P1_INTERACT);
+const P2_INTERACT_SET = setOf(P2_INTERACT);
 
 const CAPTURED = new Set([
   ...LEGACY_LEFT,
@@ -61,6 +67,8 @@ const CAPTURED = new Set([
   ...P2_DOWN,
   ...P2_JUMP,
   ...P2_SHIFT,
+  ...P1_INTERACT,
+  ...P2_INTERACT,
 ]);
 
 class InputManager {
@@ -69,6 +77,8 @@ class InputManager {
   private jumpP2 = false;
   private shiftP1 = false;
   private shiftP2 = false;
+  private interactP1 = false;
+  private interactP2 = false;
   private shiftQueued = false;
   private touch = { left: false, right: false, jump: false, shift: false };
   private readonly p1Source: ControlSource;
@@ -93,6 +103,7 @@ class InputManager {
 
     if (!gameMode.isDuo) {
       if (LEGACY_JUMP_SET.has(event.code)) this.jumpP1 = true;
+      if (P1_INTERACT_SET.has(event.code)) this.interactP1 = true;
       return;
     }
 
@@ -100,6 +111,8 @@ class InputManager {
     if (P2_JUMP_SET.has(event.code)) this.jumpP2 = true;
     if (P1_SHIFT_SET.has(event.code)) this.shiftP1 = true;
     if (P2_SHIFT_SET.has(event.code)) this.shiftP2 = true;
+    if (P1_INTERACT_SET.has(event.code)) this.interactP1 = true;
+    if (P2_INTERACT_SET.has(event.code)) this.interactP2 = true;
   };
 
   private onKeyUp = (event: KeyboardEvent): void => {
@@ -112,6 +125,7 @@ class InputManager {
     this.touch.shift = false;
     this.jumpP1 = this.jumpP2 = false;
     this.shiftP1 = this.shiftP2 = false;
+    this.interactP1 = this.interactP2 = false;
     this.shiftQueued = false;
   };
 
@@ -142,6 +156,9 @@ class InputManager {
       },
       consumeShift() {
         return manager.consumeShiftFor(id);
+      },
+      consumeInteract() {
+        return manager.consumeInteractFor(id);
       },
     };
   }
@@ -198,6 +215,17 @@ class InputManager {
     return queued;
   }
 
+  private consumeInteractFor(id: PlayerId): boolean {
+    if (id === 'p2') {
+      const queued = this.interactP2;
+      this.interactP2 = false;
+      return queued;
+    }
+    const queued = this.interactP1;
+    this.interactP1 = false;
+    return queued;
+  }
+
   /** The canonical per-player source used by `Player`. Stable objects. */
   p1(): ControlSource {
     return this.p1Source;
@@ -250,6 +278,7 @@ class InputManager {
   clearTransient(): void {
     this.jumpP1 = this.jumpP2 = false;
     this.shiftP1 = this.shiftP2 = false;
+    this.interactP1 = this.interactP2 = false;
     this.shiftQueued = false;
   }
 

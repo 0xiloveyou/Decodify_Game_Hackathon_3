@@ -13,11 +13,13 @@ import type { CipherShard } from '@/entities/CipherShard';
 import type { Coin } from '@/entities/Coin';
 import type { Enemy } from '@/entities/Enemy';
 import type { MovingPlatform } from '@/entities/MovingPlatform';
+import type { MathGate } from '@/entities/MathGate';
 import type { Npc } from '@/entities/Npc';
 import type { Player } from '@/entities/Player';
 import type { SaveTerminal } from '@/entities/SaveTerminal';
 import type { Spring } from '@/entities/Spring';
 import { getLevel, nextLevel } from '@/levels/worlds';
+import { generateMathPuzzle } from '@/systems/MathPuzzle';
 import { gameState } from '@/systems/GameState';
 import { gameMode } from '@/systems/GameMode';
 import { input } from '@/systems/InputManager';
@@ -39,6 +41,7 @@ export interface WorldGroups {
   springs: Phaser.Physics.Arcade.StaticGroup;
   hazards: Phaser.Physics.Arcade.StaticGroup;
   gates: Phaser.Physics.Arcade.StaticGroup;
+  mathGates: Phaser.Physics.Arcade.StaticGroup;
   checkpoints: Phaser.Physics.Arcade.StaticGroup;
   platforms: Phaser.Physics.Arcade.Group;
 }
@@ -69,6 +72,7 @@ export class GameScene extends Phaser.Scene {
   private chainSnapped = false;
   private goalTouchAt = { p1: Number.NEGATIVE_INFINITY, p2: Number.NEGATIVE_INFINITY };
   private partnerToastAt = Number.NEGATIVE_INFINITY;
+  private puzzleSeed = 1;
   private readonly phases = new PhaseSystem();
   /** Last-seen platform positions, so we can compute their per-frame motion. */
   private platformPrev = new Map<MovingPlatform, { x: number; y: number }>();
@@ -115,6 +119,7 @@ export class GameScene extends Phaser.Scene {
       springs: this.physics.add.staticGroup(),
       hazards: this.physics.add.staticGroup(),
       gates: this.physics.add.staticGroup(),
+      mathGates: this.physics.add.staticGroup(),
       checkpoints: this.physics.add.staticGroup(),
       platforms: this.physics.add.group({ allowGravity: false }),
     };
@@ -189,10 +194,14 @@ export class GameScene extends Phaser.Scene {
     this.updateDuoCamera(delta);
     this.updateChain(delta);
 
+    const interactP1 = input.p1().consumeInteract();
+    const interactP2 = input.p2().consumeInteract();
+    const gateInteracted = this.updateMathGates(time, interactP1, interactP2);
+
     if (gameMode.isDuo) {
       const p1 = input.p1().consumeShift();
       const p2 = input.p2().consumeShift();
-      if (p1 || p2) this.tryPhaseShift();
+      if (!gateInteracted && (p1 || p2)) this.tryPhaseShift();
     } else if (input.consumeShift()) {
       this.tryPhaseShift();
     }
@@ -328,6 +337,7 @@ export class GameScene extends Phaser.Scene {
     this.physics.add.collider(this.groups.enemies, this.level.phaseB);
     this.physics.add.collider(this.groups.enemies, this.groups.platforms);
     this.physics.add.collider(this.groups.enemies, this.groups.gates);
+    this.physics.add.collider(this.groups.enemies, this.groups.mathGates);
     this.physics.add.collider(this.groups.enemies, this.groups.enemies);
   }
 
@@ -339,6 +349,11 @@ export class GameScene extends Phaser.Scene {
     this.physics.add.collider(player, this.level.phaseB);
     this.physics.add.collider(player, this.groups.platforms);
     this.physics.add.collider(player, this.groups.gates);
+    this.physics.add.collider(player, this.groups.mathGates);
+    this.physics.add.overlap(player, this.groups.mathGates, (_player, object) => {
+      const gate = object as MathGate;
+      if (!gate.isOpen) this.die(tag);
+    });
 
     this.physics.add.overlap(player, this.groups.coins, (_p, object) => {
       this.handleCoin(object as Coin);
@@ -378,6 +393,42 @@ export class GameScene extends Phaser.Scene {
 
   private bindKeys(): void {
     this.input.keyboard?.on('keydown', this.onKeyDown);
+  }
+
+  private updateMathGates(time: number, interactP1: boolean, interactP2: boolean): boolean {
+    const gates = this.groups.mathGates.getChildren() as MathGate[];
+    let closest: MathGate | undefined;
+    let closestDistance = Number.POSITIVE_INFINITY;
+    for (const gate of gates) {
+      gate.updatePrompt(this.player, this.player2, time);
+      if (!gate.canInteract(time)) continue;
+      if (gate.isNear(this.player)) {
+        const distance = Math.abs(gate.x - this.player.x);
+        if (distance < closestDistance) {
+          closest = gate;
+          closestDistance = distance;
+        }
+      }
+      if (this.player2 && gate.isNear(this.player2)) {
+        const distance = Math.abs(gate.x - this.player2.x);
+        if (distance < closestDistance) {
+          closest = gate;
+          closestDistance = distance;
+        }
+      }
+    }
+    if (!closest || (!interactP1 && !interactP2)) return false;
+
+    closest.beginInteraction();
+    const puzzle = generateMathPuzzle(gameMode.difficulty, this.puzzleSeed++, closest.topic);
+    this.scene.pause();
+    this.scene.launch(SCENES.MATH_PUZZLE, {
+      gateId: closest.gateId,
+      puzzle,
+      difficulty: gameMode.difficulty,
+    });
+    this.scene.bringToTop(SCENES.MATH_PUZZLE);
+    return true;
   }
 
   private onKeyDown = (event: KeyboardEvent): void => {

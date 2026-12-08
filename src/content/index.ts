@@ -4,6 +4,7 @@ import { CipherShard } from '@/entities/CipherShard';
 import { Coin } from '@/entities/Coin';
 import { Firewall } from '@/entities/Firewall';
 import { Goal } from '@/entities/Goal';
+import { MathGate } from '@/entities/MathGate';
 import { MovingPlatform } from '@/entities/MovingPlatform';
 import { Npc } from '@/entities/Npc';
 import { SaveTerminal } from '@/entities/SaveTerminal';
@@ -88,6 +89,14 @@ registerEntity('npc.oracle', (scene, spec) => {
     name: String(spec.name ?? 'ORACLE'),
     lines: Array.isArray(spec.lines) ? spec.lines.map(String) : [],
     texture: typeof spec.texture === 'string' ? spec.texture : undefined,
+  });
+});
+
+registerEntity('gate.math', (scene, spec) => {
+  return new MathGate(scene, spec.x, spec.y, {
+    height: Number(spec.height ?? 4),
+    topic: typeof spec.topic === 'string' ? spec.topic : 'mix',
+    id: typeof spec.id === 'string' ? spec.id : undefined,
   });
 });
 
