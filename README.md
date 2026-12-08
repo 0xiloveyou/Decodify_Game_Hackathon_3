@@ -55,6 +55,14 @@ On the first night of December, the Great Archive froze and its data scrambled i
 | Tuning panel | `~` (backtick) |
 | Level Select | Arrows, `Enter`, `1-4`, `G` daily, `Tab` mode, `U` unlock all, `Esc` title |
 | Mode Select | `1` Solo / `2` Duo, arrows, `Enter` confirm, `Esc` title |
+
+### Duo Mode (beta)
+
+- Title → Mode Select → **`2` Duo** → Easy / Normal / Hard → Level Select.
+- **P1 (arrows):** Left / Right move, Up jump, `/` or `Enter` Cipher Shift.
+- **P2 (WASD):** A / D move, W jump, Q Cipher Shift. No key is shared with P1.
+- Camera follows the midpoint; the goal completes only when **both** players touch it (within 2 s). Coins, shards and score are shared. Touch controls are Solo-only.
+- The chain, shared-fate deaths, math gates, cannons, bosses and World 3 are the next build steps (see `newContent.md`).
 | Touch | On-screen move / jump / shift controls |
 
 ### Polish
@@ -74,8 +82,8 @@ On the first night of December, the Great Archive froze and its data scrambled i
 ### Technical Notes
 
 - Phaser 3.90, TypeScript strict, Vite 8, Vitest. No runtime dependencies added.
-- Pure, tested logic: `PhaseSystem` (flip/cooldown/trap refusal), `Rank`, ORACLE sanitize/fallback, procedural generator, generated-level guard, save v1→v3 migration.
-- Tests: **63 unit tests across 10 files**, plus level validation for all 6 authored levels.
+- Pure, tested logic: `PhaseSystem` (flip/cooldown/trap refusal, now duo-aware), `Rank`, ORACLE sanitize/fallback, procedural generator, generated-level guard, save v1→v3 migration.
+- Tests: **66 unit tests across 10 files**, plus level validation for all 6 authored levels.
 - Offline-first: no network request ever blocks gameplay or the boot flow.
 
 ### Asset Credits

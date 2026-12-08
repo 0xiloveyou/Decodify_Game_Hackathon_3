@@ -7,6 +7,7 @@ import { createBackground } from '@/core/background';
 import { bus } from '@/core/EventBus';
 import { TEX } from '@/core/textures';
 import { createPlayer } from '@/content/player';
+import { createPlayer2 } from '@/entities/Player2';
 import type { CipherShard } from '@/entities/CipherShard';
 import type { Coin } from '@/entities/Coin';
 import type { Enemy } from '@/entities/Enemy';
@@ -17,6 +18,7 @@ import type { SaveTerminal } from '@/entities/SaveTerminal';
 import type { Spring } from '@/entities/Spring';
 import { getLevel, nextLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
+import { gameMode } from '@/systems/GameMode';
 import { input } from '@/systems/InputManager';
 import { LevelManager } from '@/systems/LevelManager';
 import { PhaseSystem, otherPhase, type PhaseRect } from '@/systems/PhaseSystem';
@@ -52,11 +54,15 @@ export class GameScene extends Phaser.Scene {
   groups!: WorldGroups;
   level!: LevelManager;
   player!: Player;
+  player2?: Player;
   levelDef!: LevelDef;
 
   private finished = false;
   private dying = false;
   private tuning?: TuningPanel;
+  private followTarget?: Phaser.GameObjects.Image;
+  private goalTouchAt = { p1: Number.NEGATIVE_INFINITY, p2: Number.NEGATIVE_INFINITY };
+  private partnerToastAt = Number.NEGATIVE_INFINITY;
   private readonly phases = new PhaseSystem();
   /** Last-seen platform positions, so we can compute their per-frame motion. */
   private platformPrev = new Map<MovingPlatform, { x: number; y: number }>();
@@ -76,6 +82,10 @@ export class GameScene extends Phaser.Scene {
     this.levelDef = def;
     this.finished = false;
     this.dying = false;
+    this.player2 = undefined;
+    this.followTarget = undefined;
+    this.goalTouchAt = { p1: Number.NEGATIVE_INFINITY, p2: Number.NEGATIVE_INFINITY };
+    this.partnerToastAt = Number.NEGATIVE_INFINITY;
     this.phases.reset();
     this.platformPrev.clear();
     const shardsTotal = (def.objects ?? []).filter((o) => o.type === 'item.shard').length;
@@ -109,6 +119,15 @@ export class GameScene extends Phaser.Scene {
       ? { x: checkpoint.x, y: checkpoint.y }
       : this.level.tileToWorld(def.playerStart.x, def.playerStart.y);
     this.player = createPlayer(this, spawn.x, spawn.y);
+
+    if (gameMode.isDuo) {
+      const second = atCheckpoint
+        ? this.duoOffsetSpawn(spawn)
+        : def.playerStart2
+          ? this.level.tileToWorld(def.playerStart2.x, def.playerStart2.y)
+          : this.duoOffsetSpawn(spawn);
+      this.player2 = createPlayer2(this, second.x, second.y);
+    }
 
     this.setupCamera();
     this.setupCollisions();
@@ -148,10 +167,63 @@ export class GameScene extends Phaser.Scene {
     if (this.finished || this.dying) return;
 
     this.player.update(time, delta);
-    if (input.consumeShift()) this.tryPhaseShift();
-    this.carryRiders();
+    this.player2?.update(time, delta);
+    this.updateDuoCamera(delta);
 
-    if (this.player.y > this.level.heightPx + 120) this.die();
+    if (gameMode.isDuo) {
+      const p1 = input.p1().consumeShift();
+      const p2 = input.p2().consumeShift();
+      if (p1 || p2) this.tryPhaseShift();
+    } else if (input.consumeShift()) {
+      this.tryPhaseShift();
+    }
+
+    this.carryRiders();
+    this.checkDuoGoal(time);
+
+    const fell =
+      this.player.y > this.level.heightPx + 120 ||
+      (this.player2 ? this.player2.y > this.level.heightPx + 120 : false);
+    if (fell) this.die();
+  }
+
+  /** Keep the midpoint target and pull the zoom back for wide splits. */
+  private updateDuoCamera(delta: number): void {
+    if (!this.player2 || !this.followTarget) return;
+    const midX = (this.player.x + this.player2.x) / 2;
+    const midY = (this.player.y + this.player2.y) / 2;
+    this.followTarget.setPosition(midX, midY);
+
+    const distance = Phaser.Math.Distance.Between(
+      this.player.x,
+      this.player.y,
+      this.player2.x,
+      this.player2.y,
+    );
+    const tiles = distance / this.level.tileSize;
+    const targetZoom =
+      tiles > 8 ? Phaser.Math.Clamp(1 - (tiles - 8) * 0.025, 0.75, 1) : 1;
+    const cam = this.cameras.main;
+    cam.zoom += (targetZoom - cam.zoom) * Math.min(1, delta / 90);
+  }
+
+  /** Both players must touch the goal (within 2 s of each other) in Duo. */
+  private checkDuoGoal(time: number): void {
+    if (!this.player2 || !this.level.goal || this.finished) return;
+
+    if (time - this.goalTouchAt.p1 > 2000) this.goalTouchAt.p1 = Number.NEGATIVE_INFINITY;
+    if (time - this.goalTouchAt.p2 > 2000) this.goalTouchAt.p2 = Number.NEGATIVE_INFINITY;
+
+    const p1 = this.goalTouchAt.p1 !== Number.NEGATIVE_INFINITY;
+    const p2 = this.goalTouchAt.p2 !== Number.NEGATIVE_INFINITY;
+    if (p1 && p2) {
+      this.completeLevel();
+      return;
+    }
+    if ((p1 || p2) && time - this.partnerToastAt > 2500) {
+      this.partnerToastAt = time;
+      bus.emit('toast', { text: 'WAITING FOR PARTNER' });
+    }
   }
 
   /* ------------------------------------------------------------- setup */
@@ -159,18 +231,35 @@ export class GameScene extends Phaser.Scene {
   private setupCamera(): void {
     const cam = this.cameras.main;
     cam.setBounds(0, 0, this.level.widthPx, Math.max(this.level.heightPx, GAME.HEIGHT));
-    cam.startFollow(this.player, true, 0.14, 0.14);
-    cam.setDeadzone(150, 90);
+    if (this.player2) {
+      // Follow the midpoint so neither player can leave the frame.
+      this.followTarget = this.add
+        .image((this.player.x + this.player2.x) / 2, (this.player.y + this.player2.y) / 2, TEX.particle)
+        .setVisible(false);
+      cam.startFollow(this.followTarget, true, 0.14, 0.14);
+      cam.setDeadzone(220, 120);
+    } else {
+      cam.startFollow(this.player, true, 0.14, 0.14);
+      cam.setDeadzone(150, 90);
+    }
     cam.fadeIn(220, 0, 0, 0);
   }
 
+  /** Find a spawn one tile beside `base` that is not inside a wall. */
+  private duoOffsetSpawn(base: { x: number; y: number }): { x: number; y: number } {
+    const tile = this.level.tileSize;
+    for (const dx of [1, -1, 2, -2, 3, -3]) {
+      const x = base.x + dx * tile;
+      if (!this.level.isSolidAt(x, base.y) && !this.level.isSolidAt(x, base.y - tile / 2)) {
+        return { x, y: base.y };
+      }
+    }
+    return base;
+  }
+
   private setupCollisions(): void {
-    this.physics.add.collider(this.player, this.level.solids);
-    this.physics.add.collider(this.player, this.level.oneways);
-    this.physics.add.collider(this.player, this.level.phaseA);
-    this.physics.add.collider(this.player, this.level.phaseB);
-    this.physics.add.collider(this.player, this.groups.platforms);
-    this.physics.add.collider(this.player, this.groups.gates);
+    this.wirePlayer(this.player, 'p1');
+    if (this.player2) this.wirePlayer(this.player2, 'p2');
 
     this.physics.add.collider(this.groups.enemies, this.level.solids);
     this.physics.add.collider(this.groups.enemies, this.level.oneways);
@@ -179,38 +268,49 @@ export class GameScene extends Phaser.Scene {
     this.physics.add.collider(this.groups.enemies, this.groups.platforms);
     this.physics.add.collider(this.groups.enemies, this.groups.gates);
     this.physics.add.collider(this.groups.enemies, this.groups.enemies);
+  }
 
-    this.physics.add.overlap(this.player, this.groups.coins, (_p, object) => {
+  /** One player's full interaction set. Solo wires P1 exactly as before. */
+  private wirePlayer(player: Player, tag: 'p1' | 'p2'): void {
+    this.physics.add.collider(player, this.level.solids);
+    this.physics.add.collider(player, this.level.oneways);
+    this.physics.add.collider(player, this.level.phaseA);
+    this.physics.add.collider(player, this.level.phaseB);
+    this.physics.add.collider(player, this.groups.platforms);
+    this.physics.add.collider(player, this.groups.gates);
+
+    this.physics.add.overlap(player, this.groups.coins, (_p, object) => {
       this.handleCoin(object as Coin);
     });
 
-    this.physics.add.overlap(this.player, this.groups.shards, (_p, object) => {
+    this.physics.add.overlap(player, this.groups.shards, (_p, object) => {
       this.handleShard(object as CipherShard);
     });
 
-    this.physics.add.overlap(this.player, this.groups.enemies, (_p, object) => {
-      this.handleEnemy(object as Enemy);
+    this.physics.add.overlap(player, this.groups.enemies, (_p, object) => {
+      this.handleEnemy(object as Enemy, player);
     });
 
-    this.physics.add.overlap(this.player, this.groups.hazards, () => {
+    this.physics.add.overlap(player, this.groups.hazards, () => {
       this.die();
     });
 
-    this.physics.add.overlap(this.player, this.groups.springs, (_p, object) => {
-      this.handleSpring(object as Spring);
+    this.physics.add.overlap(player, this.groups.springs, (_p, object) => {
+      this.handleSpring(object as Spring, player);
     });
 
-    this.physics.add.overlap(this.player, this.groups.npcs, (_p, object) => {
+    this.physics.add.overlap(player, this.groups.npcs, (_p, object) => {
       (object as Npc).talk(this.time.now);
     });
 
-    this.physics.add.overlap(this.player, this.groups.checkpoints, (_p, object) => {
+    this.physics.add.overlap(player, this.groups.checkpoints, (_p, object) => {
       (object as SaveTerminal).activate();
     });
 
     if (this.level.goal) {
-      this.physics.add.overlap(this.player, this.level.goal, () => {
-        this.completeLevel();
+      this.physics.add.overlap(player, this.level.goal, () => {
+        if (this.player2) this.goalTouchAt[tag] = this.time.now;
+        else this.completeLevel();
       });
     }
   }
@@ -237,7 +337,8 @@ export class GameScene extends Phaser.Scene {
       case 'ShiftLeft':
       case 'ShiftRight':
       case 'KeyX':
-        this.tryPhaseShift();
+        // Duo uses its own team-action keys (`/`/`Enter` and `Q`) via InputManager.
+        if (!gameMode.isDuo) this.tryPhaseShift();
         break;
       case 'Backquote':
         if (!this.tuning) this.tuning = new TuningPanel(this);
@@ -264,10 +365,9 @@ export class GameScene extends Phaser.Scene {
     this.burst(shard.x, shard.y, 0x7ef2d0, 12);
   }
 
-  private handleEnemy(enemy: Enemy): void {
+  private handleEnemy(enemy: Enemy, player: Player): void {
     if (!enemy.alive) return;
 
-    const player = this.player;
     const stomping = player.body.velocity.y > 40 && player.body.bottom <= enemy.body.top + 18;
 
     if (stomping) {
@@ -285,8 +385,7 @@ export class GameScene extends Phaser.Scene {
     this.die();
   }
 
-  private handleSpring(spring: Spring): void {
-    const player = this.player;
+  private handleSpring(spring: Spring, player: Player): void {
     // Only launch when not already travelling upward: avoids re-triggering.
     if (player.body.velocity.y < -50 || !spring.canTrigger()) return;
     spring.trigger();
@@ -325,11 +424,11 @@ export class GameScene extends Phaser.Scene {
 
   private tryPhaseShift(): void {
     if (this.dying || this.finished) return;
-    const body = this.player.body;
-    const playerRect: PhaseRect = { x: body.x, y: body.y, width: body.width, height: body.height };
+    const rects: PhaseRect[] = [this.rectFor(this.player)];
+    if (this.player2) rects.push(this.rectFor(this.player2));
     const target = otherPhase(this.phases.phase);
     const blocks = this.level.blocksForPhase(target);
-    const result = this.phases.tryShift(this.time.now, playerRect, blocks);
+    const result = this.phases.tryShift(this.time.now, rects, blocks);
 
     if (!result.shifted) {
       sfx.play('denied');
@@ -349,6 +448,12 @@ export class GameScene extends Phaser.Scene {
     );
   }
 
+  /** Body rectangle used by the phase safety check. */
+  private rectFor(player: Player): PhaseRect {
+    const body = player.body;
+    return { x: body.x, y: body.y, width: body.width, height: body.height };
+  }
+
   /* ------------------------------------------------------------- state */
 
   /** Unified death: costs a life, rolls back attempt totals, respawns. */
@@ -357,6 +462,7 @@ export class GameScene extends Phaser.Scene {
     this.dying = true;
 
     this.player.kill();
+    this.player2?.kill();
     const alive = gameState.loseLife();
     gameState.restoreAttempt();
     sfx.play('hurt');
@@ -380,6 +486,10 @@ export class GameScene extends Phaser.Scene {
 
     this.player.body.setVelocity(0, 0);
     this.player.body.enable = false;
+    if (this.player2) {
+      this.player2.body.setVelocity(0, 0);
+      this.player2.body.enable = false;
+    }
     sfx.play('levelClear');
 
     save.recordBest(this.levelDef.id, {
@@ -400,6 +510,7 @@ export class GameScene extends Phaser.Scene {
     });
 
     this.burst(this.player.x, this.player.y - 24, 0x7ef2d0, 18);
+    if (this.player2) this.burst(this.player2.x, this.player2.y - 24, 0xffb454, 14);
     this.cameras.main.flash(180, 255, 255, 255);
 
     this.time.delayedCall(550, () => this.finishRun('complete'));
@@ -442,7 +553,7 @@ export class GameScene extends Phaser.Scene {
    * by the difference.
    */
   private carryRiders(): void {
-    const body = this.player.body;
+    const riders = this.player2 ? [this.player, this.player2] : [this.player];
     const seen = new Set<MovingPlatform>();
 
     for (const child of this.groups.platforms.getChildren()) {
@@ -457,12 +568,14 @@ export class GameScene extends Phaser.Scene {
       this.platformPrev.set(platform, { x: platform.x, y: platform.y });
       if (dx === 0 && dy === 0) continue;
 
-      if (!body.blocked.down) continue;
-      if (Math.abs(body.bottom - platformBody.top) > 8) continue;
-      if (body.right <= platformBody.left || body.left >= platformBody.right) continue;
-
-      this.player.x += dx;
-      this.player.y += dy;
+      for (const rider of riders) {
+        const body = rider.body;
+        if (!body.blocked.down) continue;
+        if (Math.abs(body.bottom - platformBody.top) > 8) continue;
+        if (body.right <= platformBody.left || body.left >= platformBody.right) continue;
+        rider.x += dx;
+        rider.y += dy;
+      }
     }
 
     for (const platform of this.platformPrev.keys()) {

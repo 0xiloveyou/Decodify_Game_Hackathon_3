@@ -15,6 +15,7 @@ import { seededRandom } from '@/utils/math';
 
 export const TEX = {
   hero: 'hero',
+  heroBit: 'hero-bit',
   walker: 'walker',
   npc: 'npc',
   coin: 'coin',
@@ -320,12 +321,36 @@ function drawWalker(ctx: Ctx): void {
   frame(32, 2, -1);
 }
 
-function drawHero(ctx: Ctx): void {
-  const ink = '#0b1426';
-  const body = '#8fd3ff';
-  const bodyDark = '#5aa9d6';
-  const scarf = '#7ef2d0';
-  const shoe = '#16324a';
+interface HeroPalette {
+  ink: string;
+  body: string;
+  bodyDark: string;
+  scarf: string;
+  shoe: string;
+  /** When set, the face is a visor instead of two eyes (BIT). */
+  visor?: string;
+}
+
+const HERO_PALETTE: HeroPalette = {
+  ink: '#0b1426',
+  body: '#8fd3ff',
+  bodyDark: '#5aa9d6',
+  scarf: '#7ef2d0',
+  shoe: '#16324a',
+};
+
+/** BIT: amber body, magenta visor — BYTE's twin, readable at a glance. */
+const BIT_PALETTE: HeroPalette = {
+  ink: '#1a1020',
+  body: '#ffb454',
+  bodyDark: '#c9872f',
+  scarf: '#ff4fd8',
+  shoe: '#4a2b12',
+  visor: '#ff4fd8',
+};
+
+function drawHero(ctx: Ctx, palette: HeroPalette = HERO_PALETTE): void {
+  const { ink, body, bodyDark, scarf, shoe, visor } = palette;
 
   const drawFrame = (index: number) => {
     const ox = index * HERO_FRAME_SIZE;
@@ -387,30 +412,46 @@ function drawHero(ctx: Ctx): void {
     ctx.fill();
     ctx.fillRect(ox + 21, 18 + bob, 5, 3);
 
-    // eyes
-    ctx.fillStyle = '#ffffff';
-    circle(ctx, ox + 13, 12.5 + bob, 2.9);
-    ctx.fill();
-    circle(ctx, ox + 20, 12.5 + bob, 2.9);
-    ctx.fill();
-
-    if (hurt) {
-      ctx.strokeStyle = ink;
-      ctx.lineWidth = 1.4;
-      [13, 20].forEach((x) => {
+    // face: BYTE has eyes; BIT has an amber/magenta visor
+    if (visor) {
+      ctx.fillStyle = visor;
+      rounded(ctx, ox + 10, 10 + bob, 12, 7, 3);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(11, 20, 38, 0.55)';
+      ctx.fillRect(ox + 11, 13.4 + bob, 10, 1);
+      if (hurt) {
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 1.4;
         ctx.beginPath();
-        ctx.moveTo(ox + x - 1.6, 11 + bob);
-        ctx.lineTo(ox + x + 1.6, 14.2 + bob);
-        ctx.moveTo(ox + x + 1.6, 11 + bob);
-        ctx.lineTo(ox + x - 1.6, 14.2 + bob);
+        ctx.moveTo(ox + 12, 10.5 + bob);
+        ctx.lineTo(ox + 19, 16.5 + bob);
         ctx.stroke();
-      });
+      }
     } else {
-      ctx.fillStyle = ink;
-      circle(ctx, ox + 14, 13.2 + bob, 1.3);
+      ctx.fillStyle = '#ffffff';
+      circle(ctx, ox + 13, 12.5 + bob, 2.9);
       ctx.fill();
-      circle(ctx, ox + 21, 13.2 + bob, 1.3);
+      circle(ctx, ox + 20, 12.5 + bob, 2.9);
       ctx.fill();
+
+      if (hurt) {
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 1.4;
+        [13, 20].forEach((x) => {
+          ctx.beginPath();
+          ctx.moveTo(ox + x - 1.6, 11 + bob);
+          ctx.lineTo(ox + x + 1.6, 14.2 + bob);
+          ctx.moveTo(ox + x + 1.6, 11 + bob);
+          ctx.lineTo(ox + x - 1.6, 14.2 + bob);
+          ctx.stroke();
+        });
+      } else {
+        ctx.fillStyle = ink;
+        circle(ctx, ox + 14, 13.2 + bob, 1.3);
+        ctx.fill();
+        circle(ctx, ox + 21, 13.2 + bob, 1.3);
+        ctx.fill();
+      }
     }
 
     // arms
@@ -651,6 +692,11 @@ export function createGameTextures(scene: Phaser.Scene): void {
     drawHero(ctx);
   });
   addStripFrames(scene, TEX.hero, HERO_FRAME_COUNT, HERO_FRAME_SIZE);
+
+  makeCanvas(scene, TEX.heroBit, HERO_FRAME_SIZE * HERO_FRAME_COUNT, HERO_FRAME_SIZE, (ctx) => {
+    drawHero(ctx, BIT_PALETTE);
+  });
+  addStripFrames(scene, TEX.heroBit, HERO_FRAME_COUNT, HERO_FRAME_SIZE);
 
   addStripFrames(scene, TEX.walker, 2, 32);
   addStripFrames(scene, TEX.crawler, 2, 32);

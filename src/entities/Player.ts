@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { DEPTH } from '@/config/game';
 import { TUNING } from '@/config/physics';
-import { input } from '@/systems/InputManager';
+import { input, type ControlSource } from '@/systems/InputManager';
 import { sfx } from '@/systems/Sfx';
 import { approach } from '@/utils/math';
 import type { PlayerSpec } from '@/content/player';
@@ -13,6 +13,8 @@ export const PLAYER_ANIM = {
   fall: 'player-fall',
   hurt: 'player-hurt',
 } as const;
+
+export type PlayerAnimKeys = { [K in keyof typeof PLAYER_ANIM]: string };
 
 /**
  * The reference character controller.
@@ -34,6 +36,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   readonly spec: PlayerSpec;
   dead = false;
 
+  private readonly controls: ControlSource;
+  private readonly animKeys: PlayerAnimKeys;
   private coyote = 0;
   private buffer = 0;
   private jumpCutDone = true;
@@ -42,9 +46,17 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private wasOnGround = false;
   private lastFallSpeed = 0;
 
-  constructor(scene: Phaser.Scene, x: number, y: number, spec: PlayerSpec) {
+  constructor(
+    scene: Phaser.Scene,
+    x: number,
+    y: number,
+    spec: PlayerSpec,
+    controls: ControlSource = input.p1(),
+  ) {
     super(scene, x, y, spec.texture, spec.anims.idle[0] ?? 0);
     this.spec = spec;
+    this.controls = controls;
+    this.animKeys = spec.animKeys ?? PLAYER_ANIM;
 
     scene.add.existing(this);
     scene.physics.add.existing(this);
@@ -53,7 +65,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.body.setSize(spec.body.width, spec.body.height);
     this.body.setOffset(spec.body.offsetX, spec.body.offsetY);
     this.body.setCollideWorldBounds(false);
-    this.play(PLAYER_ANIM.idle);
+    this.play(this.animKeys.idle);
   }
 
   /** Facing direction: 1 = right, -1 = left. */
@@ -85,11 +97,11 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
     // --- coyote time + jump buffer -------------------------------------
     this.coyote = onGround ? TUNING.coyoteMs : Math.max(0, this.coyote - delta);
-    if (input.consumeJump()) this.buffer = TUNING.jumpBufferMs;
+    if (this.controls.consumeJump()) this.buffer = TUNING.jumpBufferMs;
     else this.buffer = Math.max(0, this.buffer - delta);
 
     // --- horizontal movement -------------------------------------------
-    const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+    const dir = (this.controls.right ? 1 : 0) - (this.controls.left ? 1 : 0);
     const target = dir * TUNING.maxRun;
     const accel = onGround ? (dir !== 0 ? TUNING.runAccel : TUNING.runDecel) : TUNING.airAccel;
     this.body.setVelocityX(approach(this.body.velocity.x, target, accel * dt));
@@ -119,7 +131,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }
 
     // Release early => shorter hop. Only cut once per jump.
-    if (!input.jumpHeld && !this.jumpCutDone && this.body.velocity.y < 0) {
+    if (!this.controls.jumpHeld && !this.jumpCutDone && this.body.velocity.y < 0) {
       this.body.setVelocityY(this.body.velocity.y * TUNING.jumpCut);
       this.jumpCutDone = true;
     }
@@ -127,11 +139,11 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     // --- animation -------------------------------------------------------
     const vx = Math.abs(this.body.velocity.x);
     if (!onGround) {
-      this.play(this.body.velocity.y < 0 ? PLAYER_ANIM.jump : PLAYER_ANIM.fall, true);
+      this.play(this.body.velocity.y < 0 ? this.animKeys.jump : this.animKeys.fall, true);
     } else if (vx > 18) {
-      this.play(PLAYER_ANIM.run, true);
+      this.play(this.animKeys.run, true);
     } else {
-      this.play(PLAYER_ANIM.idle, true);
+      this.play(this.animKeys.idle, true);
     }
 
     // --- invulnerability blink -------------------------------------------
@@ -182,7 +194,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.invulnUntil = time + TUNING.invulnMs;
     const away = this.x < fromX ? -1 : 1;
     this.body.setVelocity(away * TUNING.knockbackX, -TUNING.knockbackY);
-    this.play(PLAYER_ANIM.hurt, true);
+    this.play(this.animKeys.hurt, true);
 
     this.setTint(0xff8a8a);
     this.scene.time.delayedCall(150, () => this.clearTint());
@@ -196,7 +208,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.body.checkCollision.none = true;
     this.body.setVelocity(0, -260);
     this.body.setAllowGravity(true);
-    this.play(PLAYER_ANIM.hurt, true);
+    this.play(this.animKeys.hurt, true);
     this.setTint(0xff6b6b);
     this.scene.tweens.add({
       targets: this,

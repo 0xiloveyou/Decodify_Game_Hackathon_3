@@ -68,4 +68,16 @@ describe('validateLevel', () => {
     const { errors } = validateLevel(level({ map: [] }));
     expect(errors.join('\n')).toContain('non-empty');
   });
+
+  it('accepts a playerStart2 on an empty tile', () => {
+    const { errors } = validateLevel(level({ playerStart2: { x: 2, y: 1 } }));
+    expect(errors).toEqual([]);
+  });
+
+  it('rejects a playerStart2 inside a solid tile or outside the map', () => {
+    const inside = validateLevel(level({ playerStart2: { x: 0, y: 0 } }));
+    expect(inside.errors.join('\n')).toContain('playerStart2` is inside a solid tile');
+    const outside = validateLevel(level({ playerStart2: { x: 9, y: 1 } }));
+    expect(outside.errors.join('\n')).toContain('playerStart2` is outside the map');
+  });
 });

@@ -62,13 +62,17 @@ export class PhaseSystem {
 
   tryShift(
     now: number,
-    playerRect: PhaseRect,
+    playerRect: PhaseRect | readonly PhaseRect[],
     targetBlockRects: readonly PhaseRect[],
   ): ShiftResult {
     if (now - this.lastShiftAt < PHASE_COOLDOWN_MS) {
       return { shifted: false, phase: this.currentPhase, reason: 'cooldown' };
     }
-    if (wouldTrap(playerRect, targetBlockRects)) {
+    // Duo safety: every member of the team must have room in the target phase.
+    const rects: readonly PhaseRect[] = Array.isArray(playerRect)
+      ? (playerRect as readonly PhaseRect[])
+      : [playerRect as PhaseRect];
+    if (rects.some((rect) => wouldTrap(rect, targetBlockRects))) {
       return { shifted: false, phase: this.currentPhase, reason: 'blocked' };
     }
     this.currentPhase = otherPhase(this.currentPhase);

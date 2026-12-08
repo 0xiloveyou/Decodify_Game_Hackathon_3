@@ -52,4 +52,18 @@ describe('PhaseSystem', () => {
     expect(system.phase).toBe('encrypted');
     expect(system.tryShift(1, player, []).shifted).toBe(true);
   });
+
+  it('refuses a duo shift when either player would be trapped', () => {
+    const system = new PhaseSystem();
+    const partner: PhaseRect = { x: 200, y: 200, width: 24, height: 30 };
+    const partnerBlock: PhaseRect = { x: 190, y: 190, width: 32, height: 32 };
+
+    const blocked = system.tryShift(0, [player, partner], [partnerBlock]);
+    expect(blocked.shifted).toBe(false);
+    expect(blocked.reason).toBe('blocked');
+    expect(system.phase).toBe('encrypted');
+
+    const clear = system.tryShift(1, [player, partner], []);
+    expect(clear.shifted).toBe(true);
+  });
 });

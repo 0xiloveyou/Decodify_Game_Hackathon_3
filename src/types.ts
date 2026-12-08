@@ -48,6 +48,8 @@ export interface LevelDef {
   tileSize?: number;
   /** Where the player appears, in tile units. */
   playerStart: TilePoint;
+  /** Optional Duo spawn for P2. Defaults to one tile right of `playerStart`. */
+  playerStart2?: TilePoint;
   /** Maps single characters in `map` to a tile kind. Unlisted chars are empty. */
   legend: Record<string, TileKind>;
   /** Equal-length rows of characters. */

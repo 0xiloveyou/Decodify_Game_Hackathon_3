@@ -5,7 +5,7 @@ import { resolveTheme } from '@/config/theme';
 import { registerAnimations } from '@/core/animations';
 import { createBackground } from '@/core/background';
 import { createGameTextures, TEX } from '@/core/textures';
-import { PLAYER_SPEC } from '@/content/player';
+import { PLAYER_SPEC, PLAYER2_SPEC } from '@/content/player';
 import { save } from '@/systems/SaveManager';
 
 /**
@@ -68,6 +68,7 @@ export class PreloadScene extends Phaser.Scene {
     // Animations are registered *after* preload, so a custom hero sheet is
     // guaranteed to exist when the animation frames are resolved.
     registerAnimations(this, PLAYER_SPEC);
+    registerAnimations(this, PLAYER2_SPEC);
     this.scene.start(SCENES.TITLE);
   }
 }

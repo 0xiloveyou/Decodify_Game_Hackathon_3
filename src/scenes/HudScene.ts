@@ -7,6 +7,7 @@ import { getLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
 import { sfx } from '@/systems/Sfx';
 import { TouchControls } from '@/ui/TouchControls';
+import { gameMode } from '@/systems/GameMode';
 import type { GamePhase } from '@/types';
 
 /**
@@ -142,7 +143,11 @@ export class HudScene extends Phaser.Scene {
       this.time.delayedCall(400, () => this.showToast(level.hint ?? ''));
     }
 
-    if (typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches) {
+    if (
+      !gameMode.isDuo &&
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(pointer: coarse)').matches
+    ) {
       this.touch = new TouchControls(this);
     }
 

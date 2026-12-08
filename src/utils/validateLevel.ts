@@ -111,6 +111,24 @@ export function validateLevel(raw: unknown, source = '<level>'): ValidationResul
     }
   }
 
+  if (level.playerStart2 !== undefined) {
+    if (!isRecord(level.playerStart2)) {
+      fail('`playerStart2` must be an object with numeric x/y');
+    } else {
+      const second = level.playerStart2 as { x: number; y: number };
+      if (!isFiniteNumber(second.x) || !isFiniteNumber(second.y)) {
+        fail('`playerStart2.x/y` must be numbers');
+      } else if (second.x < 0 || second.y < 0 || second.x >= width || second.y >= height) {
+        fail('`playerStart2` is outside the map');
+      } else {
+        const char = rows[Math.floor(second.y)]?.[Math.floor(second.x)] ?? '.';
+        if (kindForChar(level as LevelDef, char) === 'solid') {
+          fail('`playerStart2` is inside a solid tile');
+        }
+      }
+    }
+  }
+
   // ---- objects ---------------------------------------------------------
   const objects = level.objects ?? [];
   if (!Array.isArray(objects)) {

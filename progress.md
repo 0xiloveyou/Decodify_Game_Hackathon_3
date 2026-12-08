@@ -2,9 +2,9 @@
 
 ## Current Status
 - Hackathon clock: T+3:40 · Feature freeze at T+4:15
-- Phase: Duo Mode build — D1 complete, D2 next
-- Last verification: validate PASS (6 levels) · typecheck PASS · unit tests PASS (63) · build PASS · `npm run check` PASS · **Playwright E2E PASS (5 tests, real Chromium)**
-- Next task: **D2 — second player + input split + camera + shared goal** (newContent.md §6); then D3 chain → D4 shared fate → 3-1
+- Phase: Duo Mode build — D1 + D2 complete, D3 next
+- Last verification: validate PASS (6 levels) · typecheck PASS · unit tests PASS (66) · build PASS · `npm run check` PASS · **Playwright E2E PASS (6 tests, real Chromium)**
+- Next task: **D3 — chain physics + HTML/CSS overlay** (newContent.md §7); then D4 shared fate → 3-1
 - Blockers: none for coding. Live AI gateway path still unverified (offline path covered) — not required for Duo.
 
 ## Requirement Tracker
@@ -29,7 +29,7 @@
 | P1 | Save v2 best time/shards | done | #006 |
 | P1 | Pause restart checkpoint/start, mute | done | #006 |
 | P0 | D1 Mode Select + save v3 | done | #011 |
-| P0 | D2 Second player + input split + camera + shared goal | todo | — |
+| P0 | D2 Second player + input split + camera + shared goal | done | #013 |
 | P0 | D3 Chain physics + HTML/CSS overlay | todo | — |
 | P0 | D4 Shared fate | todo | — |
 | P0 | D5 Math puzzle gate (`gate.math`) | todo | — |
@@ -53,7 +53,7 @@
 - [ ] Daily Cipher "AI online" path is untested against a live gateway here (offline procedural path is covered by tests) — medium
 - [x] `npm run check` / Playwright-installed-Chromium run — resolved: npm + Chromium are available, `npm run check` PASS and E2E 5/5 PASS
 - [x] E2E was load-flaky with 2 workers — `playwright.config.ts` now pins `workers: 1`; 5/5 stable, fixed #011
-- [ ] Duo gameplay is scaffolded (mode select only) until D2–D8 land — expected, tracked above
+- [ ] Duo gameplay is chain-less until D3 lands — expected, tracked above
 
 ## Decisions
 - T+0:00 — Theme "The Frozen Cipher" (midnight navy / ice blue / cipher green) — cohesive decoding identity per requirement §8.
@@ -67,6 +67,8 @@
 - T+4:00 — `Tab` (mode switch) calls `preventDefault()` only inside Level Select/Mode Select so focus cannot leave the canvas; `InputManager` still never suppresses keys (B11 stays fixed).
 - T+4:00 — Found and fixed a real Phaser scene-reuse bug: `ModeSelectScene` arrays must be reset in `create()`, otherwise returning via `Tab` mutated destroyed rectangles and crashed the scene.
 - T+4:00 — `playwright.config.ts` pins `workers: 1`: the real-time-heavy specs were flaky under two workers on this laptop.
+- T+4:10 — D2: `Player` reads an injected `ControlSource`; solo uses the old merged bindings on `p1()`, Duo splits arrows (`p1`) from WASD (`p2`). No key is shared. BIT is a procedural `hero-bit` texture with its own animation keys, not a tint.
+- T+4:10 — Duo camera follows the midpoint with a gentle zoom-out past 8 tiles; any death kills both (a safe precursor to D4) and restart re-spawns both. Phase shifts check both bodies; the camera target and shared goal are Duo-only.
 
 ## Asset Credits
 - Procedural art/audio — our team — original (canvas textures in `src/core/textures.ts`, WebAudio in `src/systems/Sfx.ts`)
@@ -172,3 +174,12 @@
 - **Verified:** docs only; no code change. Part I D1 validated separately in #011.
 - **Commit:** `Docs: newContent v2 — Archive Trials (D11–D16)`
 - **Notes / follow-ups:** Build Part II only after its Part I prerequisite is green. Status lives in this file's Feature Tracker, never duplicated in the spec.
+
+### [#013] D2 — Second player, split input, duo camera, shared goal
+- **Type:** feature · **Priority:** P0 · **Req/Score:** Duo Mode D2 (newContent.md §6)
+- **What:** Duo now spawns **BIT** (new procedural `hero-bit` texture + `bit-*` animation set) at `playerStart2` or one safe tile beside BYTE. `Player` reads an injected `ControlSource`; `input.p1()` keeps the exact solo merged bindings, Duo maps P1 to arrows + `/`/`Enter` and P2 to WASD + `Q` (no shared keys, no `preventDefault`). Camera follows the midpoint and zooms out gently past 8 tiles. Every P1/P2 collision/overlap is wired: coins/shards/score shared, stomp bounces only the stomper, both bodies checked for Cipher Shift safety. The goal requires both players within 2 s (`WAITING FOR PARTNER` toast). Any death/restart respawns both; touch controls hidden in Duo.
+- **Files:** `src/systems/InputManager.ts`, `src/entities/Player.ts`, `src/entities/Player2.ts` (new), `src/content/player.ts`, `src/core/textures.ts`, `src/core/animations.ts`, `src/scenes/BootScene.ts`, `src/scenes/GameScene.ts`, `src/scenes/HudScene.ts`, `src/systems/PhaseSystem.ts`, `src/types.ts`, `src/utils/validateLevel.ts`, `tests/unit/phaseSystem.test.ts`, `tests/unit/validateLevel.test.ts`, `tests/e2e/duo.spec.ts` (new), `README.md`
+- **How to test:** Mode Select → `2` Duo → Enter → Enter → 1-1. Move P1 with arrows and P2 with `D`; both can jump at once (`Up` + `W`). Put P1 on the goal: game waits and toasts; put P2 there too: level completes. Solo still uses arrows + WASD + Space/Z exactly as before.
+- **Verified:** typecheck ✅ · unit **66/66** (10 files) · validate ✅ (6 levels) · build ✅ · `npm run check` ✅ · Playwright **6/6** (new duo spec + 5 existing) ✅ · zero collected console errors
+- **Commit:** `Feat: D2 second player + split input + duo camera`
+- **Notes / follow-ups:** The chain (D3) and the full SharedFate rules (D4) are next; the current "any death kills both" path is deliberately minimal so no Duo state can strand one player. `LevelDef.playerStart2` is validated (inside map, not solid).

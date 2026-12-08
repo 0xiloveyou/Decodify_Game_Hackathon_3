@@ -1,4 +1,5 @@
-import { Player } from '@/entities/Player';
+import { Player, PLAYER_ANIM, type PlayerAnimKeys } from '@/entities/Player';
+import { TEX } from '@/core/textures';
 import type { GameScene } from '@/scenes/GameScene';
 
 /**
@@ -29,11 +30,13 @@ export interface PlayerSpec {
     hurt: number[];
   };
   runFrameRate: number;
+  /** Optional separate animation keys (P2 shares frames but not the texture). */
+  animKeys?: PlayerAnimKeys;
 }
 
 export const PLAYER_SPEC: PlayerSpec = {
   // TODO(workshop): change this to your own spritesheet key (challenge 4).
-  texture: 'hero',
+  texture: TEX.hero,
   body: { width: 16, height: 24, offsetX: 8, offsetY: 5 },
   anims: {
     idle: [0],
@@ -43,6 +46,20 @@ export const PLAYER_SPEC: PlayerSpec = {
     hurt: [7],
   },
   runFrameRate: 12,
+  animKeys: PLAYER_ANIM,
+};
+
+/** BIT reuses BYTE's frame layout with the amber/magenta palette. */
+export const PLAYER2_SPEC: PlayerSpec = {
+  ...PLAYER_SPEC,
+  texture: TEX.heroBit,
+  animKeys: {
+    idle: 'bit-idle',
+    run: 'bit-run',
+    jump: 'bit-jump',
+    fall: 'bit-fall',
+    hurt: 'bit-hurt',
+  },
 };
 
 /** Swap this for your own subclass to change how the hero moves. */
