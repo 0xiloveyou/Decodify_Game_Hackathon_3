@@ -2,9 +2,9 @@
 
 ## Current Status
 - Hackathon clock: T+4:40 · Duo Mode build in progress
-- Phase: Duo Mode build - D1-D5 + D8/3-1/3-2 P0 complete
-- Last verification: validate PASS (8 levels) | typecheck PASS | unit tests PASS (89 / 13 files) | build PASS | `npm run check` PASS | Playwright E2E PASS (7 existing + 1 D5 test, real Chromium)
-- Next task: D6 - Cannon sections + level 3-3 (newContent.md section 10)
+- Phase: Duo Mode build - D1-D5 + D8/3-1/3-2 P0 complete; D6 in progress
+- Last verification: `npm run check` PASS (8 levels, 94 unit tests, build) | Cannon-focused tests PASS (5/5)
+- Next task: D6b - Cannon runtime + level 3-3 (newContent.md section 10)
 - Blockers: none for coding. Live AI gateway path still unverified (offline path covered) — not required for Duo.
 
 ## Requirement Tracker
@@ -224,3 +224,12 @@
 - **Verified:** `npm run validate` PASS (8 levels, 0 warnings); `npm run typecheck` PASS; `npm run test` PASS (89/89, 13 files); `npm run build` PASS; `npm run check` PASS; Playwright existing 7/7 plus focused D5 solve/restart 1/1 PASS. The D5 browser path had no console errors. Build retains the Vite >500 KB chunk-size advisory.
 - **Commit:** pending green-state commit
 - **Notes / follow-ups:** D6 Cannon + 3-3 is next; boss/power-up content remains D7.
+
+### [#018] D6a - Cannon ballistics
+- **Type:** feature foundation | **Priority:** P1 | **Req/Score:** Duo Mode D6 (newContent.md section 10.1)
+- **What:** Added Phaser-free `Cannon.ts` with bounded angle/power velocity, ballistic path sampling, and descending landing-zone crossing detection.
+- **Files:** `src/systems/Cannon.ts` (new), `tests/unit/cannon.test.ts` (new), `README.md`, `progress.md`
+- **How to test:** `npm test -- --run tests/unit/cannon.test.ts`; cases cover 45-degree symmetry, power/range scaling, aim clamps, path length, and zone hits/misses.
+- **Verified:** `npm run check` PASS; 8 levels valid, typecheck PASS, 94/94 unit tests, production build PASS. Vite retains its existing >500 KB chunk advisory.
+- **Commit:** pending
+- **Notes / follow-ups:** Cannon entity, aiming controls, landing failure/checkpoint behavior and World 3-3 are D6b.

@@ -88,8 +88,8 @@ On the first night of December, the Great Archive froze and its data scrambled i
 ### Technical Notes
 
 - Phaser 3.90, TypeScript strict, Vite 8, Vitest. No runtime dependencies added.
-- Pure, tested logic: `PhaseSystem` (flip/cooldown/trap refusal, now duo-aware), `ChainPhysics` (stretch/spring/damping/snap), `SharedFate` (priority-ordered team death causes), deterministic `MathPuzzle`, `Rank`, ORACLE sanitize/fallback, procedural generator, generated-level guard, save v1→v3 migration.
-- Tests: **89 unit tests across 13 files**, plus level validation for all 8 authored levels and 8 Playwright E2E specs (including World 3's Duo-only entry and 3-1 shard/gate/goal path and 3-2 math-gate solve/restart path).
+- Pure, tested logic: `PhaseSystem` (flip/cooldown/trap refusal, now duo-aware), `ChainPhysics` (stretch/spring/damping/snap), `SharedFate` (priority-ordered team death causes), deterministic `MathPuzzle`, cannon ballistics, `Rank`, ORACLE sanitize/fallback, procedural generator, generated-level guard, save v1→v3 migration.
+- Tests: **94 unit tests across 14 files**, plus level validation for all 8 authored levels and 8 Playwright E2E specs (including World 3's Duo-only entry and 3-1 shard/gate/goal path and 3-2 math-gate solve/restart path).
 - Offline-first: no network request ever blocks gameplay or the boot flow.
 
 ### Asset Credits
